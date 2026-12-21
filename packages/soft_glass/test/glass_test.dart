@@ -37,6 +37,37 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  testWidgets('the rim and its thickness do not replace the content', (
+    tester,
+  ) async {
+    Future<void> show(bool rim, double width) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SoftGlass(
+            rim: rim,
+            edgeThickness: width,
+            child: const TextField(),
+          ),
+        ),
+      ),
+    );
+    final surface = find.byType(SoftGlass);
+    bool hasEdge() => tester
+        .widgetList<CustomPaint>(
+          find.descendant(of: surface, matching: find.byType(CustomPaint)),
+        )
+        .any((p) => p.child is TextField && p.foregroundPainter != null);
+    await show(true, .8);
+    await tester.enterText(find.byType(TextField), 'value');
+    expect(hasEdge(), isTrue);
+    await show(false, 1.5);
+    expect(hasEdge(), isFalse);
+    await show(true, 1.5);
+    expect(hasEdge(), isTrue);
+    expect(find.text('value'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final material in GlassMaterial.values) {
     testWidgets('surface forwards interaction: $material', (tester) async {
       var tapped = false;

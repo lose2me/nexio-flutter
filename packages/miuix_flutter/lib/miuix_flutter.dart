@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+part 'slider.dart';
+
 const miuixBlue = Color(0xff3482ff);
 
 class MiuixSwitch extends StatefulWidget {

@@ -15,6 +15,8 @@ class SoftGlass extends StatefulWidget {
     this.radius = 26,
     this.blur = 12,
     this.refraction = 8,
+    this.edgeThickness = 1,
+    this.rim = true,
     this.tint,
     this.shadow = true,
     this.material = GlassMaterial.soft,
@@ -22,9 +24,16 @@ class SoftGlass extends StatefulWidget {
     this.roundBottom = true,
   }) : assert(radius >= 0),
        assert(blur >= 0),
-       assert(refraction >= 0);
+       assert(refraction >= 0),
+       assert(edgeThickness > 0);
   final Widget child;
   final double radius, blur, refraction;
+
+  /// Scales the refraction band independently of the depth of the lens.
+  final double edgeThickness;
+
+  /// Directional specular light and the painted edge share this switch.
+  final bool rim;
   final Color? tint;
   final bool shadow, trackPointer, roundBottom;
   final GlassMaterial material;
@@ -112,7 +121,9 @@ class _GlassState extends State<SoftGlass> {
         ..setFloat(4, blur * .16 * dpr)
         ..setFloat(5, focus?.dx ?? .5)
         ..setFloat(6, focus?.dy ?? .5)
-        ..setFloat(7, focus == null ? 0 : 1);
+        ..setFloat(7, focus == null ? 0 : 1)
+        ..setFloat(8, widget.edgeThickness.clamp(.25, 3.0))
+        ..setFloat(9, widget.rim ? 1 : 0);
       // A composed runtime filter can sample the whole backing texture
       // on GLES. The blur pass supplies surface-local coordinates, even
       // when its sigma is zero. Keep both layer slots stable as the shader
@@ -167,12 +178,13 @@ class _GlassState extends State<SoftGlass> {
                         ),
                 ),
                 child: CustomPaint(
-                  foregroundPainter: solid
+                  foregroundPainter: solid || !widget.rim
                       ? null
                       : _Rim(
                           borderRadius,
                           dark,
                           widget.material == GlassMaterial.soft,
+                          widget.edgeThickness.clamp(.25, 3.0),
                         ),
                   child: widget.child,
                 ),
@@ -188,7 +200,8 @@ class _GlassState extends State<SoftGlass> {
 /// Directional highlights on the two faces turned towards the light. Paint
 /// over the fill to keep the edge visible on both Skia and Impeller.
 class _Rim extends CustomPainter {
-  const _Rim(this.corners, this.dark, this.soft);
+  const _Rim(this.corners, this.dark, this.soft, this.thickness);
+  final double thickness;
   final BorderRadius corners;
   final bool dark, soft;
 
@@ -197,7 +210,7 @@ class _Rim extends CustomPainter {
     if (size.shortestSide < 4) return;
     final rect = Offset.zero & size;
     final base = dark ? .32 : .96;
-    final width = soft ? 1.55 : .8;
+    final width = (soft ? 1.55 : .8) * thickness;
     final light = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = width
@@ -220,5 +233,6 @@ class _Rim extends CustomPainter {
   bool shouldRepaint(_Rim oldDelegate) =>
       corners != oldDelegate.corners ||
       dark != oldDelegate.dark ||
-      soft != oldDelegate.soft;
+      soft != oldDelegate.soft ||
+      thickness != oldDelegate.thickness;
 }

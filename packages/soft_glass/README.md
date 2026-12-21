@@ -1,6 +1,6 @@
 # Soft Glass
 
-参考 [SoftGlass](https://github.com/HaoZai000/SoftGlass) 重写的 Flutter 背景滤镜。Impeller 上使用片段着色器采样、折射和照明，其他后端自动使用模糊。各后端共用沿连续圆角绘制的边缘高光。可在首帧前调用 `await SoftGlass.preload()`。
+参考 [SoftGlass](https://github.com/HaoZai000/SoftGlass) 重写的 Flutter 背景滤镜。Impeller 上使用片段着色器采样、折射和照明，其他后端自动使用模糊。各后端共用沿连续圆角绘制的边缘高光。`rim` 控制高光，`edgeThickness` 调节边缘宽度。可在首帧前调用 `await SoftGlass.preload()`。
 
 ```yaml
 dependencies:
