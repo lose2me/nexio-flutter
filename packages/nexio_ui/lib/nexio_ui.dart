@@ -18,6 +18,7 @@ export 'color_palette.dart';
 part 'navigation.dart';
 part 'card_expand.dart';
 part 'page_indicator.dart';
+part 'progress_bar.dart';
 part 'capsule_strip.dart';
 part 'morph_menu.dart';
 part 'morph_transition.dart';
@@ -30,82 +31,7 @@ part 'checkbox.dart';
 part 'preference_focus.dart';
 part 'top_bar_material.dart';
 part 'collapsible_title.dart';
-
-const nexioBlue = Color(0xff3482ff);
-const nexioMuted = Color(0xff8b9bb3);
-
-ThemeData nexioTheme({
-  Brightness brightness = Brightness.light,
-  Color? accent,
-  ColorScheme? colorScheme,
-}) {
-  final dark = (colorScheme?.brightness ?? brightness) == Brightness.dark;
-  accent ??= dark ? const Color(0xff277af7) : nexioBlue;
-  final background =
-      colorScheme?.surfaceContainerLow ??
-      (dark ? const Color(0xff000000) : const Color(0xfff4f4f4));
-  final card =
-      colorScheme?.surface ?? (dark ? const Color(0xff242424) : Colors.white);
-  final ink =
-      colorScheme?.onSurface ?? (dark ? const Color(0xfff2f2f2) : Colors.black);
-  final divider =
-      colorScheme?.outlineVariant.withValues(alpha: .5) ??
-      ink.withValues(alpha: dark ? .10 : .06);
-  final scheme =
-      colorScheme ??
-      ColorScheme.fromSeed(seedColor: accent, brightness: brightness).copyWith(
-        surface: card,
-        onSurface: ink,
-        primary: accent,
-        onPrimary: Colors.white,
-        error: dark ? const Color(0xfff12522) : const Color(0xffe94634),
-        onSurfaceVariant: dark
-            ? const Color(0xff737373)
-            : const Color(0xff959595),
-      );
-  return ThemeData(
-    colorScheme: scheme,
-    scaffoldBackgroundColor: background,
-    canvasColor: background,
-    cardColor: card,
-    dividerColor: divider,
-    dividerTheme: DividerThemeData(color: divider),
-    hintColor: scheme.onSurfaceVariant,
-    disabledColor: dark ? const Color(0xff666666) : const Color(0xffb2b2b2),
-    splashFactory: NoSplash.splashFactory,
-    highlightColor: Colors.transparent,
-    appBarTheme: AppBarTheme(
-      backgroundColor: background,
-      foregroundColor: ink,
-      scrolledUnderElevation: 0,
-      centerTitle: true,
-      titleTextStyle: TextStyle(
-        fontSize: 19,
-        fontWeight: FontWeight.w600,
-        color: ink,
-      ),
-    ),
-    bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: background,
-      showDragHandle: false,
-      shape: const RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
-      ),
-    ),
-    dialogTheme: DialogThemeData(
-      backgroundColor: card,
-      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(32)),
-    ),
-    inputDecorationTheme: const InputDecorationTheme(border: InputBorder.none),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: scheme.primary,
-        foregroundColor: scheme.onPrimary,
-        minimumSize: const Size(72, 48),
-      ),
-    ),
-  );
-}
+part 'theme.dart';
 
 class NexioPress extends StatefulWidget {
   const NexioPress({
@@ -281,12 +207,9 @@ class NexioTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = enabled ? theme.hintColor : theme.disabledColor;
-    final summary = enabled
-        ? theme.colorScheme.onSurface.withValues(
-            alpha: theme.brightness == Brightness.dark ? .5 : .6,
-          )
-        : muted;
+    final colors = NexioContentColors.of(context);
+    final muted = enabled ? colors.actions : theme.disabledColor;
+    final summary = enabled ? colors.summary : muted;
     final labels = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

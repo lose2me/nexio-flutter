@@ -38,14 +38,17 @@ class NexioPageIndicator extends StatelessWidget {
               if (haptics) HapticFeedback.selectionClick();
               onSelected(index);
             },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 13),
-              child: Container(
-                width: 6 + 12 * weight,
-                height: 6,
-                decoration: ShapeDecoration(
-                  shape: const StadiumBorder(),
-                  color: Color.lerp(muted, colors.primary, weight),
+            child: SizedBox(
+              width: 12 + 12 * weight,
+              height: 32,
+              child: Center(
+                child: Container(
+                  width: 6 + 12 * weight,
+                  height: 6,
+                  decoration: ShapeDecoration(
+                    shape: const StadiumBorder(),
+                    color: Color.lerp(muted, colors.primary, weight),
+                  ),
                 ),
               ),
             ),

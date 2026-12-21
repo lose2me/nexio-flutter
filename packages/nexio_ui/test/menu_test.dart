@@ -44,6 +44,7 @@ void main() {
   late List<String> events;
   Future<void> show(
     WidgetTester tester, {
+    Brightness brightness = Brightness.light,
     bool reduce = false,
     double scale = 1,
     EdgeInsets pad = const EdgeInsets.all(16),
@@ -53,6 +54,7 @@ void main() {
     events = [];
     await tester.pumpWidget(
       MaterialApp(
+        theme: nexioTheme(brightness: brightness),
         home: Scaffold(
           body: MediaQuery(
             data: MediaQueryData(
@@ -98,6 +100,34 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('view choices keep neutral text with a primary check', (t) async {
+    for (final mode in Brightness.values) {
+      await show(t, brightness: mode);
+      await t.tap(button);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Change view'));
+      await t.pumpAndSettle();
+      final selected = t.widget<Text>(find.text('Default'));
+      final other = t.widget<Text>(find.text('Timeline'));
+      expect(selected.style!.color, other.style!.color);
+      expect(
+        selected.style!.color,
+        mode == Brightness.dark
+            ? const Color(0xffe8e4de)
+            : const Color(0xff1a1a1a),
+      );
+      final check = t.widget<NexioIcon>(
+        find.byWidgetPredicate(
+          (w) => w is NexioIcon && w.symbol == NexioSymbol.check,
+        ),
+      );
+      expect(check.color, nexioTheme(brightness: mode).colorScheme.primary);
+      controller.close();
+      await t.pumpAndSettle();
+      await t.pumpWidget(const SizedBox.shrink());
+    }
+  });
 
   testWidgets('discarding an unopened menu allocates no late ticker', (
     tester,

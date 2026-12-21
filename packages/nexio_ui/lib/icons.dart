@@ -18,6 +18,7 @@ enum NexioSymbol {
   layers,
   close,
   ok,
+  check,
   search,
   edit,
   share,
@@ -1505,6 +1506,20 @@ class _IconPainter extends CustomPainter {
         ..lineTo(3.7915, 3.2921)
         ..quadraticBezierTo(4.0871, 3.0034, 4.3528, 3.0034)
         ..quadraticBezierTo(4.6186, 3.0034, 4.9026, 3.2921)
+        ..close(),
+    NexioSymbol.check =>
+      Path()
+        ..moveTo(20.0645, 7.7792)
+        ..cubicTo(20.5927, 7.141, 20.5036, 6.1955, 19.8654, 5.6672)
+        ..cubicTo(19.2273, 5.139, 18.2817, 5.2281, 17.7534, 5.8662)
+        ..lineTo(9.8372, 15.4299)
+        ..lineTo(5.7432, 11.3358)
+        ..cubicTo(5.1573, 10.75, 4.2076, 10.75, 3.6218, 11.3358)
+        ..cubicTo(3.036, 11.9216, 3.036, 12.8713, 3.6218, 13.4571)
+        ..lineTo(8.8747, 18.71)
+        ..cubicTo(9.3104, 19.1457, 9.9475, 19.2573, 10.4864, 19.0449)
+        ..cubicTo(10.7211, 18.9558, 10.9367, 18.8065, 11.1082, 18.5992)
+        ..lineTo(20.0645, 7.7792)
         ..close(),
     NexioSymbol.ok =>
       Path()

@@ -5,6 +5,41 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
+  testWidgets('preferences use separate summary and action colors', (t) async {
+    final custom = ColorScheme.fromSeed(seedColor: Colors.deepPurple);
+    for (final (theme, summary, action) in [
+      (nexioTheme(), const Color(0x99000000), const Color(0x66000000)),
+      (
+        nexioTheme(brightness: Brightness.dark),
+        const Color(0x80ffffff),
+        const Color(0x66ffffff),
+      ),
+      (
+        nexioTheme(colorScheme: custom),
+        custom.onSurfaceVariant,
+        custom.onSurfaceVariant,
+      ),
+    ]) {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: NexioTile(
+              'Calendar',
+              subtitle: 'Information',
+              detail: 'Week',
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(t.widget<Text>(find.text('Information')).style!.color, summary);
+      expect(t.widget<Text>(find.text('Week')).style!.color, action);
+      expect(t.widget<NexioIcon>(find.byType(NexioIcon)).color, action);
+    }
+  });
+
   testWidgets(
     'wrapped preference summaries retain 16 dp of breathing room and a centered arrow',
     (t) async {

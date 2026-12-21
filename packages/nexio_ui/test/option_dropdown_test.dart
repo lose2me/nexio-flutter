@@ -5,6 +5,42 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
+  testWidgets('a preference highlights both the selected option and tick', (
+    t,
+  ) async {
+    final theme = nexioTheme(brightness: Brightness.dark);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Scaffold(
+          body: NexioOptionDropdown<int>(
+            title: 'Start',
+            value: 1,
+            options: const {0: 'Today', 1: 'Timetable'},
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('Start'));
+    await t.pumpAndSettle();
+    final selected = t.widgetList<Text>(find.text('Timetable'));
+    expect(
+      selected.map((w) => w.style!.color),
+      contains(theme.colorScheme.primary),
+    );
+    expect(
+      t.widget<Text>(find.text('Today')).style!.color,
+      theme.colorScheme.onSurface,
+    );
+    final check = t.widget<NexioIcon>(
+      find.byWidgetPredicate(
+        (w) => w is NexioIcon && w.symbol == NexioSymbol.check,
+      ),
+    );
+    expect(check.color, theme.colorScheme.primary);
+  });
+
   testWidgets(
     'an action menu has no selected value, can repeat, and can be dismissed',
     (t) async {

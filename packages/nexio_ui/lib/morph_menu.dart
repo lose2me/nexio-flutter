@@ -255,6 +255,17 @@ class _MorphMenuState extends State<NexioMorphMenu>
   }) {
     final theme = Theme.of(context);
     final key = (second, index);
+    // The app bar marks a selection with the tick alone. A preference
+    // dropdown also accents the selected value.
+    final menuInk = theme.brightness == Brightness.dark
+        ? const Color(0xffe8e4de)
+        : const Color(0xff1a1a1a);
+    final titleColor = !widget.keepTriggerVisible
+        ? menuInk
+        : selected == true
+        ? theme.colorScheme.primary
+        : theme.colorScheme.onSurface;
+    final detailColor = menuInk.withValues(alpha: .55);
     return Semantics(
       selected: selected,
       child: NexioPress(
@@ -284,9 +295,7 @@ class _MorphMenuState extends State<NexioMorphMenu>
                       style: TextStyle(
                         fontSize: 16,
                         height: 1.3,
-                        color: selected == true
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurface,
+                        color: titleColor,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -298,7 +307,7 @@ class _MorphMenuState extends State<NexioMorphMenu>
                           style: TextStyle(
                             fontSize: 14,
                             height: 1.35,
-                            color: theme.hintColor,
+                            color: detailColor,
                           ),
                         ),
                       ),
@@ -311,12 +320,12 @@ class _MorphMenuState extends State<NexioMorphMenu>
                   child: NexioIcon(
                     NexioSymbol.chevronForward,
                     size: 16,
-                    color: theme.colorScheme.onSurface.withValues(alpha: .6),
+                    color: detailColor,
                   ),
                 )
               else if (selected == true)
                 NexioIcon(
-                  NexioSymbol.ok,
+                  NexioSymbol.check,
                   color: theme.colorScheme.primary,
                   size: 20,
                 ),

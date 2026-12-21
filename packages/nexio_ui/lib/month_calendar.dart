@@ -84,9 +84,11 @@ class _MonthState extends State<NexioMonthCalendar> {
             direction < 0
                 ? NexioSymbol.chevronBackward
                 : NexioSymbol.chevronForward,
-            color: Theme.of(
-              context,
-            ).colorScheme.onSurface.withValues(alpha: allowed ? .72 : .20),
+            color: allowed
+                ? NexioContentColors.of(context).summary
+                : Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: .20),
             size: 20,
           ),
         ),
@@ -193,7 +195,7 @@ class _MonthState extends State<NexioMonthCalendar> {
                       widget.separator,
                       style: TextStyle(
                         fontSize: 13,
-                        color: Theme.of(context).hintColor,
+                        color: NexioContentColors.of(context).summary,
                       ),
                     ),
                   ),
@@ -339,7 +341,7 @@ class _MonthGrid extends StatelessWidget {
                   child: Text(
                     calendar.weekdayLabel?.call(i) ?? l.narrowWeekdays[i % 7],
                     style: TextStyle(
-                      color: scheme.onSurface.withValues(alpha: .60),
+                      color: NexioContentColors.of(context).summary,
                       fontSize: 12,
                     ),
                   ),

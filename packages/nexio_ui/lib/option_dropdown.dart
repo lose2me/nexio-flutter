@@ -80,7 +80,7 @@ class NexioActionDropdown extends StatelessWidget {
           NexioSymbol.arrowUpDown,
           size: 16,
           color: enabled
-              ? Theme.of(context).hintColor
+              ? NexioContentColors.of(context).actions
               : Theme.of(context).disabledColor,
         ),
       ),
