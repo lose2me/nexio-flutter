@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 // Keep the same Material types on Flutter OH 3.44 and newer Flutter SDKs.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -35,6 +36,45 @@ void main() {
       expect(find.text('Course'), findsOneWidget);
     },
   );
+  testWidgets('radial fallback keeps a clear edge when reversed or switched', (
+    tester,
+  ) async {
+    const field = TextField();
+    for (final style in [
+      ProgressiveBlurStyle.radial,
+      ProgressiveBlurStyle.coui,
+      ProgressiveBlurStyle.radial,
+    ]) {
+      for (final reverse in [false, true]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ProgressiveBlur(
+                style: style,
+                bands: 8,
+                sigma: 5.4,
+                reverse: reverse,
+                tintOpacity: 0,
+                child: field,
+              ),
+            ),
+          ),
+        );
+        final layers = tester.widgetList<BackdropFilter>(
+          find.byType(BackdropFilter),
+        );
+        expect(layers, hasLength(8));
+        ui.ImageFilter at(double u) {
+          final sigma = 5.4 * (u * u * (3 - 2 * u));
+          return ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
+        }
+
+        expect(layers.first.filter, at(reverse ? 1 / 16 : 15 / 16));
+        expect(layers.last.filter, at(reverse ? 15 / 16 : 1 / 16));
+        expect(find.byWidget(field), findsOneWidget);
+      }
+    }
+  });
   testWidgets(
     'zero sigma skips all backdrop reads and preserves the chosen tint',
     (tester) async {

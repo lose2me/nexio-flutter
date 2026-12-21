@@ -22,4 +22,6 @@ return MiuixSwitch(value: enabled, onChanged: (v) => setState(() => enabled = v)
 
 `ProgressiveBlur` 可通过 `tintOpacity` 单独调节顶端着色强度。将 `sigma` 设为 0 时只保留渐变色。
 
-渐进模糊可选 `ProgressiveBlur(style: ProgressiveBlurStyle.coui, sigma: 6.2, tintOpacity: .25)`。在支持着色器滤镜的 Impeller 上使用横纵两次采样，其余渲染器按相同曲线分层模糊。设置 `reverse: true` 可将模糊最强处移到底部。
+课表顶栏用 `ProgressiveBlur(style: ProgressiveBlurStyle.radial, sigma: 5.4, tintOpacity: .2)`，采样半径从 10.8 逻辑像素逐渐缩小到零。支持着色器滤镜的设备会对圆盘采样结果再做一次降噪。
+
+也可选用 `ProgressiveBlur(style: ProgressiveBlurStyle.coui, sigma: 6.2, tintOpacity: .25)`。在支持着色器滤镜的 Impeller 上使用横纵两次采样，其余渲染器按相同曲线分层模糊。设置 `reverse: true` 可将模糊最强处移到底部。

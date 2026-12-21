@@ -5,6 +5,9 @@ enum ProgressiveBlurStyle {
 
   /// A smoothly varying Gaussian blur with a flat slope at both edges.
   coui,
+
+  /// Golden-angle disc sampling. The maximum radius is twice [ProgressiveBlur.sigma].
+  radial,
 }
 
 /// A fading backdrop for sticky headers. Each clipped band samples its own
@@ -29,13 +32,20 @@ class ProgressiveBlur extends StatelessWidget {
   final bool reverse;
   final Color? color;
   final Widget? child;
-  static Future<ui.FragmentProgram?>? _program;
-  static Future<ui.FragmentProgram?> preload() => _program ??= _load();
-  static Future<ui.FragmentProgram?> _load() async {
+  static final _programs =
+      <ProgressiveBlurStyle, Future<ui.FragmentProgram?>>{};
+  static Future<ui.FragmentProgram?> preload({
+    ProgressiveBlurStyle style = ProgressiveBlurStyle.coui,
+  }) => _programs.putIfAbsent(style, () => _load(style));
+  static Future<ui.FragmentProgram?> _load(ProgressiveBlurStyle style) async {
+    if (style == ProgressiveBlurStyle.linear) return null;
+    final shader = style == ProgressiveBlurStyle.coui
+        ? 'gradient_blur'
+        : 'radial_blur';
     if (!ui.ImageFilter.isShaderFilterSupported) return null;
     try {
       return await ui.FragmentProgram.fromAsset(
-        'packages/miuix_flutter/shaders/gradient_blur.frag',
+        'packages/miuix_flutter/shaders/$shader.frag',
       );
     } catch (_) {
       // The banded renderer is available even when effects cannot be compiled.
@@ -70,27 +80,30 @@ class ProgressiveBlur extends StatelessWidget {
           child: IgnorePointer(
             child: sigma == 0
                 ? const SizedBox.expand()
-                : style == ProgressiveBlurStyle.coui
-                ? _CouiPasses(this)
-                : _bands(),
+                : style == ProgressiveBlurStyle.linear
+                ? _bands()
+                : _BlurPasses(this, key: ValueKey(style)),
           ),
         ),
-        Positioned.fill(
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: reverse ? Alignment.bottomCenter : Alignment.topCenter,
-                  end: reverse ? Alignment.topCenter : Alignment.bottomCenter,
-                  colors: [
-                    c.withValues(alpha: tintOpacity),
-                    c.withValues(alpha: 0),
-                  ],
+        if (tintOpacity > 0)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: reverse
+                        ? Alignment.bottomCenter
+                        : Alignment.topCenter,
+                    end: reverse ? Alignment.topCenter : Alignment.bottomCenter,
+                    colors: [
+                      c.withValues(alpha: tintOpacity),
+                      c.withValues(alpha: 0),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
         child ?? const SizedBox.expand(),
       ],
     );
@@ -111,23 +124,23 @@ class _BlurBand extends StatelessWidget {
         );
 }
 
-class _CouiPasses extends StatefulWidget {
-  const _CouiPasses(this.blur);
+class _BlurPasses extends StatefulWidget {
+  const _BlurPasses(this.blur, {required super.key});
   final ProgressiveBlur blur;
   @override
-  State<_CouiPasses> createState() => _CouiState();
+  State<_BlurPasses> createState() => _BlurState();
 }
 
-class _CouiState extends State<_CouiPasses> {
-  ui.FragmentShader? horizontal, vertical;
+class _BlurState extends State<_BlurPasses> {
+  ui.FragmentShader? firstPass, secondPass;
   @override
   void initState() {
     super.initState();
-    ProgressiveBlur.preload().then((program) {
+    ProgressiveBlur.preload(style: widget.blur.style).then((program) {
       if (program != null && mounted) {
         setState(() {
-          horizontal = program.fragmentShader();
-          vertical = program.fragmentShader();
+          firstPass = program.fragmentShader();
+          secondPass = program.fragmentShader();
         });
       }
     });
@@ -135,15 +148,15 @@ class _CouiState extends State<_CouiPasses> {
 
   @override
   void dispose() {
-    horizontal?.dispose();
-    vertical?.dispose();
+    firstPass?.dispose();
+    secondPass?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final effect = widget.blur;
-    final x = horizontal, y = vertical;
+    final x = firstPass, y = secondPass;
     if (x == null || y == null) return effect._bands();
     final density = MediaQuery.devicePixelRatioOf(context);
     ui.ImageFilter pass(ui.FragmentShader shader, double dx, double dy) {
