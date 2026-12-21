@@ -102,6 +102,41 @@ void main() {
     expect(picked, isEmpty);
     expect(find.byKey(surface), findsNothing);
   });
+  testWidgets('phone labels fit on one line and do not flip a fitting menu', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 780);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: nexioTheme(),
+        home: Scaffold(
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 32, right: 32, top: 224),
+              child: NexioOptionDropdown<int>(
+                title: '精简范围',
+                value: 3,
+                options: const {0: '原始文本', 1: '精简地点', 2: '精简课程', 3: '精简地点与课程'},
+                onChanged: (_) {},
+                surfaceBuilder: (c, r, child) =>
+                    Material(key: surface, child: child),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.text('精简地点与课程')).height, lessThan(32));
+    final trigger = tester.getRect(find.byType(NexioTile));
+    await tester.tap(find.text('精简范围'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byKey(surface)).dy, greaterThan(trigger.top));
+    await tester.tapAt(const Offset(30, 30));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('disabled preference does not open', (tester) async {
     await show(tester, disabled: true);
     expect(find.byKey(surface), findsNothing);

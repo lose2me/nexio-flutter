@@ -415,7 +415,15 @@ class _MorphMenuState extends State<NexioMorphMenu>
     final bottom = anchor.bottom.clamp(bounds.top, bounds.bottom);
     final above = bottom - bounds.top;
     final below = bounds.bottom - top;
-    final upward = below < 250 && above > below;
+    // Allow short menus to open down at the bottom of a preference panel.
+    // Reserve space for either layer to avoid flipping on submenu selection.
+    final group = widget.group;
+    final rows = math.max(widget.items.length, group?.choices.length ?? 0);
+    final contentHeight =
+        16 +
+        rows * math.max(44, textSize * 1.3 + 14) +
+        (group == null ? 0 : 80);
+    final upward = below < contentHeight && above > below;
     final height = math.max(0.0, upward ? above : below);
     final align = Alignment(rtl ? -1 : 1, upward ? 1 : -1);
     final main = SizedBox(width: width, child: _entries(context, false));

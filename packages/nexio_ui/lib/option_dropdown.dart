@@ -32,6 +32,7 @@ class NexioOptionDropdown<T extends Object> extends StatelessWidget {
       title,
       subtitle: subtitle,
       detail: options[value],
+      detailFlex: 3,
       enabled: enabled,
       trailing: Icon(
         Icons.unfold_more_rounded,

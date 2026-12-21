@@ -192,7 +192,8 @@ class NexioTile extends StatelessWidget {
     this.enabled = true,
     this.destructive = false,
     this.height = 56,
-  });
+    this.detailFlex = 2,
+  }) : assert(detailFlex > 0);
   final String title;
   final String? subtitle, detail;
   final Widget? leading, trailing;
@@ -200,6 +201,9 @@ class NexioTile extends StatelessWidget {
   final bool? chevron;
   final bool enabled, destructive;
   final double height;
+
+  /// Relative share of horizontal space. The main title uses three shares.
+  final int detailFlex;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -261,7 +265,7 @@ class NexioTile extends StatelessWidget {
                   ),
                   if (detail != null)
                     Flexible(
-                      flex: 2,
+                      flex: detailFlex,
                       child: Align(
                         alignment: AlignmentDirectional.centerEnd,
                         heightFactor: 1,
