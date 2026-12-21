@@ -6,6 +6,7 @@ uniform float radius;
 uniform float shape;
 uniform float visibility;
 uniform float reach;
+uniform float fullStrengthHalfHeight;
 out vec4 fragColor;
 
 void main() {
@@ -29,5 +30,9 @@ void main() {
     vec3 beam = tint * intensity;
     vec3 rgb = mix(min(vec3(1.0), beam + beam), beam,
                    (a - b) / max(alpha, 0.000001));
-    fragColor = vec4(rgb, max(alpha, max(rgb.r, max(rgb.g, rgb.b))));
+    // Modulate premultiplied color here. A paint's alpha is not reliably
+    // applied to runtime fragment programs on every Flutter renderer.
+    float opacity = abs(head.y - FlutterFragCoord().y) > fullStrengthHalfHeight
+                    ? visibility * 0.24 : 1.0;
+    fragColor = vec4(rgb, max(alpha, max(rgb.r, max(rgb.g, rgb.b)))) * opacity;
 }

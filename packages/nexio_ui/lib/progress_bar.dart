@@ -245,7 +245,8 @@ class _ProgressPainter extends CustomPainter {
         ..setFloat(5, radius)
         ..setFloat(6, light.shape)
         ..setFloat(7, light.alpha)
-        ..setFloat(8, reach);
+        ..setFloat(8, reach)
+        ..setFloat(9, dark ? size.height / 2 : height / 2);
       // Nothing outside the two cones can contribute a visible pixel.
       final area = Rect.fromLTRB(
         math.max(0, head - .6 * radius * reach),
@@ -257,13 +258,9 @@ class _ProgressPainter extends CustomPainter {
       if (!dark) {
         canvas.save();
         canvas.clipRect(bounds, clipOp: ui.ClipOp.difference);
-        canvas.drawRect(
-          area,
-          paint..color = Colors.white.withValues(alpha: light.alpha * .24),
-        );
+        canvas.drawRect(area, paint);
         canvas.restore();
         canvas.clipRect(bounds);
-        paint.color = Colors.white;
       }
       canvas.drawRect(
         area,
