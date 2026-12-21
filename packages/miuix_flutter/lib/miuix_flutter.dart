@@ -131,12 +131,15 @@ class ProgressiveBlur extends StatelessWidget {
     super.key,
     this.sigma = 16,
     this.bands = 6,
+    this.tintOpacity = .86,
     this.reverse = false,
     this.color,
     this.child,
   }) : assert(bands > 0 && bands <= 32),
+       assert(tintOpacity >= 0 && tintOpacity <= 1),
        assert(sigma >= 0);
   final double sigma;
+  final double tintOpacity;
   final int bands;
   final bool reverse;
   final Color? color;
@@ -168,7 +171,10 @@ class ProgressiveBlur extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: reverse ? Alignment.bottomCenter : Alignment.topCenter,
                   end: reverse ? Alignment.topCenter : Alignment.bottomCenter,
-                  colors: [c.withValues(alpha: .86), c.withValues(alpha: 0)],
+                  colors: [
+                    c.withValues(alpha: tintOpacity),
+                    c.withValues(alpha: 0),
+                  ],
                 ),
               ),
             ),
@@ -184,12 +190,14 @@ class _BlurBand extends StatelessWidget {
   const _BlurBand(this.sigma);
   final double sigma;
   @override
-  Widget build(BuildContext context) => ClipRect(
-    child: BackdropFilter(
-      filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-      child: const SizedBox.expand(),
-    ),
-  );
+  Widget build(BuildContext context) => sigma == 0
+      ? const SizedBox.expand()
+      : ClipRect(
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+            child: const SizedBox.expand(),
+          ),
+        );
 }
 
 class MiuixSegments<T> extends StatelessWidget {

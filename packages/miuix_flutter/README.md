@@ -19,3 +19,5 @@ return MiuixSwitch(value: enabled, onChanged: (v) => setState(() => enabled = v)
 ```
 
 仅覆盖课表应用使用的组件，不提供 Kotlin 库的全部 API。
+
+`ProgressiveBlur` 可通过 `tintOpacity` 单独调节顶端着色强度。将 `sigma` 设为 0 时只保留渐变色。

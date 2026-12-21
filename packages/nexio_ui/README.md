@@ -50,3 +50,5 @@ NexioMorphMenu(
 ```
 
 日期使用 `NexioDateController(initialDate)` 和 `NexioDatePicker(controller: date)`。月份和闰年变化时会修正日期，确认时读取 `date.value`。每年重复的日期可隐藏年份，传入闰年作为基准。页面销毁时调用 `date.dispose()`。
+
+使用系统配色时，传入 `nexioTheme(colorScheme: colors)`。界面背景、卡片、文字和按钮会随配色一起变化。

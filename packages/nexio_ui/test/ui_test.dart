@@ -6,6 +6,33 @@ import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
   testWidgets(
+    'a supplied color scheme controls the whole surface and primary actions',
+    (tester) async {
+      for (final brightness in Brightness.values) {
+        final colors = ColorScheme.fromSeed(
+          seedColor: Colors.indigo,
+          brightness: brightness,
+        );
+        final theme = nexioTheme(colorScheme: colors);
+        expect(theme.brightness, brightness);
+        expect(theme.scaffoldBackgroundColor, colors.surfaceContainerLow);
+        expect(theme.cardColor, colors.surface);
+        expect(theme.hintColor, colors.onSurfaceVariant);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(body: NexioButton('OK', onPressed: () {})),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<Text>(find.text('OK')).style!.color,
+          colors.onPrimary,
+        );
+      }
+    },
+  );
+  testWidgets(
     'flat dialog actions remain the same height and block disabled taps',
     (tester) async {
       var count = 0;

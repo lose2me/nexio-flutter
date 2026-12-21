@@ -5,6 +5,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:miuix_flutter/miuix_flutter.dart';
 
 void main() {
+  testWidgets(
+    'zero sigma skips all backdrop reads and preserves the chosen tint',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: ProgressiveBlur(
+              sigma: 0,
+              color: Colors.black,
+              tintOpacity: .32,
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(BackdropFilter), findsNothing);
+      final surface = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byType(ProgressiveBlur),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      final tint =
+          (surface.decoration as BoxDecoration).gradient as LinearGradient;
+      expect(tint.colors.first.a, .32);
+      expect(tint.colors.last.a, 0);
+    },
+  );
   testWidgets('tap and drag each emit one change', (tester) async {
     final changes = <bool>[];
     await tester.pumpWidget(

@@ -22,22 +22,36 @@ const nexioMuted = Color(0xff8b9bb3);
 ThemeData nexioTheme({
   Brightness brightness = Brightness.light,
   Color accent = nexioBlue,
+  ColorScheme? colorScheme,
 }) {
-  final dark = brightness == Brightness.dark;
-  final background = dark ? const Color(0xff000000) : const Color(0xfff3f3f3);
-  final card = dark ? const Color(0xff1f1f1f) : Colors.white;
-  final ink = dark ? const Color(0xfff3f3f3) : const Color(0xff141414);
-  final scheme = ColorScheme.fromSeed(
-    seedColor: accent,
-    brightness: brightness,
-  ).copyWith(surface: card, onSurface: ink, primary: accent);
+  final dark = (colorScheme?.brightness ?? brightness) == Brightness.dark;
+  final background =
+      colorScheme?.surfaceContainerLow ??
+      (dark ? const Color(0xff000000) : const Color(0xfff3f3f3));
+  final card =
+      colorScheme?.surface ?? (dark ? const Color(0xff1f1f1f) : Colors.white);
+  final ink =
+      colorScheme?.onSurface ??
+      (dark ? const Color(0xfff3f3f3) : const Color(0xff141414));
+  final scheme =
+      colorScheme ??
+      ColorScheme.fromSeed(seedColor: accent, brightness: brightness).copyWith(
+        surface: card,
+        onSurface: ink,
+        primary: accent,
+        onPrimary: Colors.white,
+      );
   return ThemeData(
     colorScheme: scheme,
     scaffoldBackgroundColor: background,
     canvasColor: background,
     cardColor: card,
-    dividerColor: dark ? Colors.white10 : const Color(0xffeeeeee),
-    hintColor: dark ? const Color(0xff999999) : const Color(0xff929292),
+    dividerColor:
+        colorScheme?.outlineVariant.withValues(alpha: .5) ??
+        (dark ? Colors.white10 : const Color(0xffeeeeee)),
+    hintColor:
+        colorScheme?.onSurfaceVariant ??
+        (dark ? const Color(0xff999999) : const Color(0xff929292)),
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,
     appBarTheme: AppBarTheme(
@@ -65,8 +79,8 @@ ThemeData nexioTheme({
     inputDecorationTheme: const InputDecorationTheme(border: InputBorder.none),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: accent,
-        foregroundColor: Colors.white,
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
         minimumSize: const Size(72, 48),
       ),
     ),
@@ -309,7 +323,13 @@ class NexioButton extends StatelessWidget {
         (primary
             ? theme.colorScheme.primary
             : theme.colorScheme.onSurface.withValues(alpha: flat ? .06 : .07));
-    final fg = primary ? Colors.white : theme.colorScheme.onSurface;
+    final fg = !primary
+        ? theme.colorScheme.onSurface
+        : color == null
+        ? theme.colorScheme.onPrimary
+        : bg.computeLuminance() > .18
+        ? Colors.black
+        : Colors.white;
     return Semantics(
       enabled: onPressed != null,
       child: NexioPress(
