@@ -1,0 +1,292 @@
+part of 'soft_glass.dart';
+
+/// Shares a prefiltered static background with many moving [SoftGlass] tiles.
+///
+/// Give [revision] a new value whenever the background changes, including
+/// when a photo finishes decoding. Disable the cache for animated backgrounds.
+/// The background must fill the available, bounded area. The child stays
+/// mounted while a capture is pending, and uses live filters as a fallback.
+///
+/// Descendants opt in with [SoftGlass.useSharedBackdrop]. Their [SoftGlass.blur]
+/// must match [blur]. They sample only the background, never another tile.
+/// Leave overlays that need to refract moving content on the live path.
+class GlassBackdrop extends StatefulWidget {
+  const GlassBackdrop({
+    super.key,
+    required this.background,
+    required this.revision,
+    required this.child,
+    this.enabled = true,
+    this.blur = 12,
+    this.motion,
+  }) : assert(blur >= 0);
+
+  final Widget background, child;
+  final Object revision;
+  final bool enabled;
+  final double blur;
+
+  /// Additional translation or scale between the background and its tiles.
+  /// ScrollView and PageView movement is observed automatically.
+  final Listenable? motion;
+
+  static Future<ui.FragmentProgram?>? _program;
+  static Future<ui.FragmentProgram?> preload() => _program ??= _load();
+  static Future<ui.FragmentProgram?> _load() async {
+    try {
+      return await _programFromAsset('texture.frag');
+    } catch (error) {
+      debugPrint('SoftGlass: using ordinary image sampling ($error)');
+      return null;
+    }
+  }
+
+  @override
+  State<GlassBackdrop> createState() => _GlassBackdropState();
+}
+
+class _GlassBackdropState extends State<GlassBackdrop> {
+  final _background = GlobalKey();
+  final _scroll = ValueNotifier(0);
+  _Texture? _texture;
+  Object? _revision;
+  int _generation = 0;
+  bool _queued = false;
+  double _density = 1;
+
+  void _refresh(Size area, double density) {
+    final revision = widget.enabled
+        ? (widget.revision, area, density, widget.blur, widget.motion)
+        : null;
+    if (revision == _revision) return;
+    _revision = revision;
+    _density = density;
+    ++_generation;
+    _texture?.image.dispose();
+    _texture = null;
+    if (_queued || revision == null || area.isEmpty || !area.isFinite) return;
+    _queued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _queued = false;
+      if (!mounted || _revision == null) return;
+      final box = _background.currentContext?.findRenderObject();
+      if (box is! RenderRepaintBoundary ||
+          !box.attached ||
+          !box.hasSize ||
+          box.size.isEmpty) {
+        return;
+      }
+      _capture(box, _generation, _density);
+    });
+  }
+
+  Future<void> _capture(
+    RenderRepaintBoundary box,
+    int id,
+    double density,
+  ) async {
+    final sigma = widget.blur;
+    // A blurred surface needs only a fraction of the original pixels. Cap
+    // allocation on very large windows even with a razor-sharp background.
+    final resolution = sigma == 0 ? density : math.max(.75, 3 / sigma);
+    final ratio = math.min(
+      math.min(density, resolution),
+      2048 / box.size.longestSide,
+    );
+    final program = GlassBackdrop.preload();
+    ui.Image? frame;
+    try {
+      frame = await box.toImage(pixelRatio: ratio);
+      if (!mounted || _generation != id) return;
+      if (sigma > .01) {
+        final original = frame;
+        frame = await _blur(original, sigma * ratio);
+        original.dispose();
+      }
+      final lens = await program;
+      if (!mounted || _generation != id) return;
+      final texture = _Texture(
+        frame,
+        box,
+        lens,
+        Listenable.merge([_scroll, widget.motion]),
+      );
+      frame = null;
+      setState(() => _texture = texture);
+    } catch (error) {
+      debugPrint('SoftGlass: using live backdrop ($error)');
+    } finally {
+      frame?.dispose();
+    }
+  }
+
+  static Future<ui.Image> _blur(ui.Image source, double sigma) async {
+    final recorder = ui.PictureRecorder();
+    final paint = Paint()
+      ..imageFilter = ui.ImageFilter.blur(
+        sigmaX: sigma,
+        sigmaY: sigma,
+        tileMode: TileMode.clamp,
+      );
+    Canvas(recorder).drawImage(source, Offset.zero, paint);
+    final picture = recorder.endRecording();
+    try {
+      return await picture.toImage(source.width, source.height);
+    } finally {
+      picture.dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _texture?.image.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      _refresh(box.biggest, MediaQuery.devicePixelRatioOf(context));
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          RepaintBoundary(key: _background, child: widget.background),
+          _SharedBackdrop(
+            texture: _texture,
+            blur: widget.blur,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (event) {
+                if (_texture != null && event is ScrollUpdateNotification) {
+                  _scroll.value++;
+                }
+                return false;
+              },
+              child: widget.child,
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+class _SharedBackdrop extends InheritedWidget {
+  const _SharedBackdrop({
+    required this.texture,
+    required this.blur,
+    required super.child,
+  });
+  final _Texture? texture;
+  final double blur;
+
+  static _Texture? of(BuildContext context, double blur) {
+    final source = context
+        .dependOnInheritedWidgetOfExactType<_SharedBackdrop>();
+    return source?.blur == blur ? source?.texture : null;
+  }
+
+  @override
+  bool updateShouldNotify(_SharedBackdrop oldWidget) =>
+      texture != oldWidget.texture || blur != oldWidget.blur;
+}
+
+class _Texture {
+  const _Texture(this.image, this.anchor, this.program, this.motion);
+  final ui.Image image;
+  final RenderBox anchor;
+  final ui.FragmentProgram? program;
+  final Listenable motion;
+}
+
+class _SampleSurface extends SingleChildRenderObjectWidget {
+  const _SampleSurface({
+    required this.texture,
+    required this.shader,
+    required super.child,
+  });
+  final _Texture? texture;
+  final ui.FragmentShader? shader;
+  @override
+  _RenderSampleSurface createRenderObject(BuildContext context) =>
+      _RenderSampleSurface(texture, shader);
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderSampleSurface renderObject,
+  ) => renderObject.update(texture, shader);
+}
+
+class _RenderSampleSurface extends RenderProxyBox {
+  _RenderSampleSurface(this.texture, this.shader);
+  _Texture? texture;
+  ui.FragmentShader? shader;
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    texture?.motion.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    texture?.motion.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  void update(_Texture? next, ui.FragmentShader? lens) {
+    if (next == null && texture == null) return;
+    if (attached && texture?.motion != next?.motion) {
+      texture?.motion.removeListener(markNeedsPaint);
+      next?.motion.addListener(markNeedsPaint);
+    }
+    texture = next;
+    shader = lens;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final source = texture;
+    if (source != null &&
+        source.anchor.attached &&
+        source.anchor.hasSize &&
+        !size.isEmpty) {
+      // Scrolling can move an entire repaint boundary. Resolve coordinates
+      // during paint so the lens remains aligned after tab and page changes.
+      final view = source.anchor.size;
+      final rect = MatrixUtils.transformRect(
+        getTransformTo(source.anchor),
+        Offset.zero & size,
+      );
+      if (!rect.isEmpty && rect.isFinite && rect.overlaps(Offset.zero & view)) {
+        final origin = Offset(rect.left / view.width, rect.top / view.height);
+        final extent = Size(rect.width / view.width, rect.height / view.height);
+        final lens = shader;
+        final canvas = context.canvas;
+        if (lens == null) {
+          final image = source.image;
+          canvas.drawImageRect(
+            image,
+            Offset(origin.dx * image.width, origin.dy * image.height) &
+                Size(extent.width * image.width, extent.height * image.height),
+            offset & size,
+            Paint()..filterQuality = FilterQuality.low,
+          );
+        } else {
+          lens
+            ..setFloat(0, size.width)
+            ..setFloat(1, size.height)
+            ..setFloat(10, origin.dx)
+            ..setFloat(11, origin.dy)
+            ..setFloat(12, extent.width)
+            ..setFloat(13, extent.height);
+          canvas.save();
+          canvas.translate(offset.dx, offset.dy);
+          canvas.drawRect(Offset.zero & size, Paint()..shader = lens);
+          canvas.restore();
+        }
+      }
+    }
+    super.paint(context, offset);
+  }
+}

@@ -1,6 +1,6 @@
 # Soft Glass
 
-参考 [SoftGlass](https://github.com/HaoZai000/SoftGlass) 重写的 Flutter 背景滤镜。Impeller 上使用片段着色器采样、折射和照明，其他后端自动使用模糊。各后端共用沿连续圆角绘制的边缘高光。`rim` 控制高光，`edgeThickness` 调节边缘宽度。可在首帧前调用 `await SoftGlass.preload()`。
+参考 [SoftGlass](https://github.com/HaoZai000/SoftGlass) 重写的 Flutter 背景滤镜。实时滤镜在 Impeller 上使用片段着色器采样、折射和照明，其他后端自动使用模糊。各后端共用沿连续圆角绘制的边缘高光。`rim` 控制高光，`edgeThickness` 调节边缘宽度。可在首帧前调用 `await SoftGlass.preload()`。
 
 ```yaml
 dependencies:
@@ -19,6 +19,8 @@ return const SoftGlass(radius: 28, blur: 14, refraction: 9, child: SizedBox(widt
 ```
 
 `GlassMaterial.frost` 仅模糊底层，`GlassMaterial.solid` 绘制实色。切换材质时输入框可保留草稿。
+
+多张卡片共用静态壁纸时，用 `GlassBackdrop` 包住背景与前景，在卡片上设置 `useSharedBackdrop: true` 并保持两处 `blur` 相同。滚动和翻页自动对齐，额外的平移或缩放动画传给 `motion`。背景加载完成、裁剪或换图后更新 `revision`，播放动图时设 `enabled: false`。需要折射下方内容的浮层保留默认实时滤镜。
 
 用 `GlassBud(visible: active, size: const Size(76, 44), child: content)` 为按钮添加弹出和收回动效。切换时保留组件，修改 `visible` 即可。设置 `neighbor` 为相对于按钮静止位置左上角的底栏矩形，两者靠近时会短暂融合。也可在 `Stack` 的最后一层用 `GlassMelt` 连接两块胶囊。
 

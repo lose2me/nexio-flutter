@@ -2,11 +2,13 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
 // Keep the same Material types on Flutter OH 3.44 and newer Flutter SDKs.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 part 'glass_bud.dart';
+part 'glass_backdrop.dart';
 part 'glass_melt.dart';
 
 // Packages are namespaced in app bundles. Running this package's own
@@ -35,6 +37,7 @@ class SoftGlass extends StatefulWidget {
     this.edgeThickness = 1,
     this.rim = true,
     this.tint,
+    this.useSharedBackdrop = false,
     this.shadow = true,
     this.material = GlassMaterial.soft,
     this.trackPointer = true,
@@ -52,6 +55,10 @@ class SoftGlass extends StatefulWidget {
   /// Directional specular light and the painted edge share this switch.
   final bool rim;
   final Color? tint;
+
+  /// Sample the nearest [GlassBackdrop] with a matching blur when available.
+  /// The default keeps real-time sampling of all layers below this widget.
+  final bool useSharedBackdrop;
   final bool shadow, trackPointer, roundBottom;
   final GlassMaterial material;
   static ui.FragmentProgram? _ready;
@@ -72,7 +79,19 @@ class SoftGlass extends StatefulWidget {
 }
 
 class _GlassState extends State<SoftGlass> {
-  ui.FragmentShader? shader;
+  ui.FragmentShader? shader, sampler;
+  _Texture? sampled;
+
+  ui.FragmentShader? _selectLens(_Texture? source) {
+    if (sampled != source) {
+      sampled = source;
+      sampler?.dispose();
+      sampler = source?.program?.fragmentShader();
+      if (source != null) sampler?.setImageSampler(0, source.image);
+    }
+    return source == null ? shader : sampler;
+  }
+
   Offset? pointer;
   @override
   void initState() {
@@ -90,6 +109,7 @@ class _GlassState extends State<SoftGlass> {
   @override
   void dispose() {
     shader?.dispose();
+    sampler?.dispose();
     super.dispose();
   }
 
@@ -124,8 +144,11 @@ class _GlassState extends State<SoftGlass> {
         : BorderRadius.vertical(top: Radius.circular(widget.radius));
     final shape = RoundedSuperellipseBorder(borderRadius: borderRadius);
     final blur = widget.blur;
-    final lens = shader;
-    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final texture = !solid && widget.useSharedBackdrop
+        ? _SharedBackdrop.of(context, blur)
+        : null;
+    final lens = _selectLens(texture);
+    final dpr = texture == null ? MediaQuery.devicePixelRatioOf(context) : 1.0;
     ui.ImageFilter? optics;
     final refract =
         widget.material == GlassMaterial.soft &&
@@ -151,7 +174,7 @@ class _GlassState extends State<SoftGlass> {
         ..setFloat(9, widget.rim ? 1 : 0);
       // Keep both layer slots stable while loading the shader so text
       // fields and gesture recognizers retain their state.
-      optics = ui.ImageFilter.shader(lens);
+      if (texture == null) optics = ui.ImageFilter.shader(lens);
     }
     return Listener(
       onPointerDown: (e) => update(e.localPosition),
@@ -175,41 +198,48 @@ class _GlassState extends State<SoftGlass> {
         child: ClipRSuperellipse(
           borderRadius: borderRadius,
           child: BackdropFilter(
-            enabled: !solid,
+            enabled: !solid && texture == null,
             filter: backdrop,
             child: BackdropFilter(
               filter: optics ?? backdrop,
               enabled: optics != null,
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  shape: shape,
-                  // ShapeDecoration accepts a color or a gradient. Blend the
-                  // highlight into the actual tint, including its alpha.
-                  color: focus == null ? baseColor : null,
-                  gradient: focus == null
-                      ? null
-                      : RadialGradient(
-                          center: Alignment(focus.dx * 2 - 1, focus.dy * 2 - 1),
-                          radius: 1.3,
-                          colors: [
-                            Color.alphaBlend(
-                              const Color(0x35FFFFFF),
-                              baseColor,
+              child: _SampleSurface(
+                texture: texture,
+                shader: refract ? lens : null,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    shape: shape,
+                    // ShapeDecoration accepts a color or a gradient. Blend the
+                    // highlight into the actual tint, including its alpha.
+                    color: focus == null ? baseColor : null,
+                    gradient: focus == null
+                        ? null
+                        : RadialGradient(
+                            center: Alignment(
+                              focus.dx * 2 - 1,
+                              focus.dy * 2 - 1,
                             ),
-                            baseColor,
-                          ],
-                        ),
-                ),
-                child: CustomPaint(
-                  foregroundPainter: solid || !widget.rim
-                      ? null
-                      : _Rim(
-                          borderRadius,
-                          dark,
-                          widget.material == GlassMaterial.soft,
-                          widget.edgeThickness.clamp(.25, 3.0),
-                        ),
-                  child: widget.child,
+                            radius: 1.3,
+                            colors: [
+                              Color.alphaBlend(
+                                const Color(0x35FFFFFF),
+                                baseColor,
+                              ),
+                              baseColor,
+                            ],
+                          ),
+                  ),
+                  child: CustomPaint(
+                    foregroundPainter: solid || !widget.rim
+                        ? null
+                        : _Rim(
+                            borderRadius,
+                            dark,
+                            widget.material == GlassMaterial.soft,
+                            widget.edgeThickness.clamp(.25, 3.0),
+                          ),
+                    child: widget.child,
+                  ),
                 ),
               ),
             ),
