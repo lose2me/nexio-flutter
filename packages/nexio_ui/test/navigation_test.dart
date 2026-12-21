@@ -4,6 +4,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
+  testWidgets('expanded rail rows keep vertical selection, taps and drags', (
+    t,
+  ) async {
+    int current = 0;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (_, set) => NexioBar(
+              direction: Axis.vertical,
+              itemExtent: 52,
+              thickness: 234,
+              items: const [
+                NexioBarItem(NexioSymbol.album, 'A'),
+                NexioBarItem(NexioSymbol.months, 'B'),
+              ],
+              index: current,
+              onSelected: (i) => set(() => current = i),
+              itemBuilder: (_, item, selected) =>
+                  Center(child: Text('${item.label} $selected')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('B false'));
+    await t.pumpAndSettle();
+    expect(find.text('B true'), findsOneWidget);
+    await t.drag(find.text('B true'), const Offset(0, -52));
+    await t.pumpAndSettle();
+    expect(find.text('A true'), findsOneWidget);
+  });
+
   const items = [
     NexioBarItem(NexioSymbol.album, 'Today'),
     NexioBarItem(NexioSymbol.months, 'Week'),

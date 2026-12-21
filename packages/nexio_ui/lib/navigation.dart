@@ -24,6 +24,7 @@ class NexioBar extends StatefulWidget {
     this.itemExtent = 76,
     this.thickness = 56,
     this.indicatorKey,
+    this.itemBuilder,
   }) : assert(items.length > 0),
        assert(index >= 0 && index < items.length),
        assert(itemExtent >= 44 && thickness >= 44);
@@ -35,6 +36,10 @@ class NexioBar extends StatefulWidget {
   final Axis direction;
   final double itemExtent, thickness;
   final Key? indicatorKey;
+
+  /// Replace the icon and label layout without losing drag, focus or
+  /// selected-state semantics, for example in an expanded tablet rail.
+  final Widget Function(BuildContext, NexioBarItem, bool)? itemBuilder;
 
   @override
   State<NexioBar> createState() => _BarState();
@@ -138,30 +143,34 @@ class _BarState extends State<NexioBar> with SingleTickerProviderStateMixin {
         selected: selected,
         child: NexioPress(
           onTap: () => widget.onSelected(i),
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  NexioIcon(widget.items[i].icon, size: 24, color: ink),
-                  const SizedBox(height: 1),
-                  Text(
-                    widget.items[i].label,
-                    maxLines: 1,
-                    textScaler: MediaQuery.textScalerOf(
-                      context,
-                    ).clamp(maxScaleFactor: 1.25),
-                    style: TextStyle(
-                      fontSize: 11,
-                      height: 1.25,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    ),
+          child:
+              widget.itemBuilder?.call(context, widget.items[i], selected) ??
+              Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      NexioIcon(widget.items[i].icon, size: 24, color: ink),
+                      const SizedBox(height: 1),
+                      Text(
+                        widget.items[i].label,
+                        maxLines: 1,
+                        textScaler: MediaQuery.textScalerOf(
+                          context,
+                        ).clamp(maxScaleFactor: 1.25),
+                        style: TextStyle(
+                          fontSize: 11,
+                          height: 1.25,
+                          fontWeight: selected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
         ),
       ),
     );
@@ -222,7 +231,9 @@ class _BarState extends State<NexioBar> with SingleTickerProviderStateMixin {
                       color: ink.withValues(
                         alpha: theme.brightness == Brightness.dark ? .15 : .065,
                       ),
-                      borderRadius: BorderRadius.circular(widget.thickness / 2),
+                      borderRadius: BorderRadius.circular(
+                        math.min(widget.itemExtent, widget.thickness) / 2,
+                      ),
                     ),
                   ),
                 ),

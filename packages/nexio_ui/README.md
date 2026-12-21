@@ -54,3 +54,5 @@ NexioMorphMenu(
 使用系统配色时，传入 `nexioTheme(colorScheme: colors)`。界面背景、卡片、文字和按钮会随配色一起变化。
 
 `NexioRangeGrid` 的编号从 1 开始。点按格子切换选中，长按后滑动可追加连续区间，滑回起点可撤回本次追加。单选时传入 `multiple: false`。
+
+展开的平板侧栏可用 `NexioBar.itemBuilder` 横排图标和文字，保留拖动、键盘焦点和选中状态。
