@@ -4,6 +4,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
+  testWidgets('a trailing check has no duplicate label or tap recognizer', (
+    t,
+  ) async {
+    int taps = 0;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NexioTile(
+            'Evening',
+            trailing: const NexioCheckMark(value: true),
+            onTap: () => taps++,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Evening'), findsOneWidget);
+    expect(t.getSize(find.byType(NexioCheckMark)), const Size.square(26));
+    await t.tap(find.byType(NexioCheckMark));
+    await t.pumpAndSettle();
+    expect(taps, 1);
+  });
+
   final control = find.byType(NexioCheckbox);
   void check(WidgetTester t, bool? value) {
     final node = t.widget<Semantics>(

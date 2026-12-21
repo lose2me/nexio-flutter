@@ -25,6 +25,25 @@ void main() {
       );
     },
   );
+  testWidgets('status color applies only to the trailing detail', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: const NexioTile(
+            'Access',
+            detail: 'Allowed',
+            detailColor: Colors.green,
+          ),
+        ),
+      ),
+    );
+    expect(t.widget<Text>(find.text('Allowed')).style!.color, Colors.green);
+    expect(
+      t.widget<Text>(find.text('Access')).style!.color,
+      isNot(Colors.green),
+    );
+  });
+
   for (final direction in TextDirection.values) {
     testWidgets('a short value returns space to the subtitle $direction', (
       t,

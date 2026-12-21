@@ -22,7 +22,6 @@ class NexioCheckbox extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final enabled = onTap != null;
-    final mark = _CheckTween.target(value);
     void tap() {
       if (haptics) HapticFeedback.selectionClick();
       onTap!();
@@ -40,29 +39,7 @@ class NexioCheckbox extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TweenAnimationBuilder<_Mark>(
-              tween: _CheckTween(begin: mark, end: mark),
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 300),
-              builder: (context, state, _) => CustomPaint(
-                size: const Size.square(26),
-                painter: _CheckPainter(
-                  state,
-                  Color.lerp(
-                    uncheckedColor ??
-                        scheme.onSurface.withValues(
-                          alpha: scheme.brightness == Brightness.dark
-                              ? .06
-                              : .04,
-                        ),
-                    scheme.primary,
-                    state.fill,
-                  )!,
-                  scheme.onPrimary,
-                ),
-              ),
-            ),
+            NexioCheckMark(value: value, uncheckedColor: uncheckedColor),
             const SizedBox(width: 4),
             Flexible(
               child: Text(
@@ -74,6 +51,44 @@ class NexioCheckbox extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Animated check for a row that owns its label, focus and tap action.
+class NexioCheckMark extends StatelessWidget {
+  const NexioCheckMark({super.key, required this.value, this.uncheckedColor});
+  final bool? value;
+  final Color? uncheckedColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final mark = _CheckTween.target(value);
+    return Semantics(
+      checked: value ?? false,
+      mixed: value == null,
+      child: TweenAnimationBuilder<_Mark>(
+        tween: _CheckTween(begin: mark, end: mark),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 300),
+        builder: (context, state, _) => CustomPaint(
+          size: const Size.square(26),
+          painter: _CheckPainter(
+            state,
+            Color.lerp(
+              uncheckedColor ??
+                  scheme.onSurface.withValues(
+                    alpha: scheme.brightness == Brightness.dark ? .06 : .04,
+                  ),
+              scheme.primary,
+              state.fill,
+            )!,
+            scheme.onPrimary,
+          ),
         ),
       ),
     );

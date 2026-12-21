@@ -249,6 +249,7 @@ class NexioTile extends StatelessWidget {
     super.key,
     this.subtitle,
     this.detail,
+    this.detailColor,
     this.leading,
     this.trailing,
     this.onTap,
@@ -261,6 +262,7 @@ class NexioTile extends StatelessWidget {
   }) : assert(detailFlex > 0);
   final String title;
   final String? subtitle, detail;
+  final Color? detailColor;
   final Widget? leading, trailing;
   final VoidCallback? onTap, onLongPress;
   final bool? chevron;
@@ -314,7 +316,10 @@ class NexioTile extends StatelessWidget {
                     padding: const EdgeInsetsDirectional.only(start: 6),
                     child: Text(
                       detail!,
-                      style: TextStyle(color: muted, fontSize: 15),
+                      style: TextStyle(
+                        color: detailColor ?? muted,
+                        fontSize: 15,
+                      ),
                       textAlign: TextAlign.end,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -517,10 +522,23 @@ class NexioSearch extends StatelessWidget {
           ? null
           : IconButton(
               tooltip: clearLabel,
-              icon: Icon(
-                Icons.cancel,
-                size: 20,
-                color: Theme.of(context).hintColor,
+              icon: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: .06),
+                ),
+                child: SizedBox.square(
+                  dimension: 18,
+                  child: Center(
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 11,
+                      color: Theme.of(context).hintColor,
+                    ),
+                  ),
+                ),
               ),
               onPressed: onClear,
             ),
@@ -548,7 +566,7 @@ class NexioSection extends StatelessWidget {
       style: const TextStyle(
         color: nexioMuted,
         fontSize: 14,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
       ),
     ),
   );
