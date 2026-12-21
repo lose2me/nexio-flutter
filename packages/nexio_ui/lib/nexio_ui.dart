@@ -14,6 +14,7 @@ export 'icons.dart';
 part 'navigation.dart';
 part 'morph_menu.dart';
 part 'number_picker.dart';
+part 'date_picker.dart';
 
 const nexioBlue = Color(0xff3482ff);
 const nexioMuted = Color(0xff8b9bb3);

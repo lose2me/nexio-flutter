@@ -48,3 +48,5 @@ NexioMorphMenu(
   child: const SizedBox.square(dimension: 42, child: Icon(Icons.more_vert)),
 )
 ```
+
+日期使用 `NexioDateController(initialDate)` 和 `NexioDatePicker(controller: date)`。月份和闰年变化时会修正日期，确认时读取 `date.value`。每年重复的日期可隐藏年份，传入闰年作为基准。页面销毁时调用 `date.dispose()`。
