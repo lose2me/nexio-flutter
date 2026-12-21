@@ -202,12 +202,63 @@ class NexioTile extends StatelessWidget {
   final bool enabled, destructive;
   final double height;
 
-  /// Relative share of horizontal space. The main title uses three shares.
+  /// Maximum share for the detail, relative to three shares for the title.
   final int detailFlex;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.hintColor;
+    final labels = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            color: destructive
+                ? const Color(0xffff3838)
+                : theme.colorScheme.onSurface,
+            fontSize: 17,
+            height: 1.32,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        if (subtitle != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              subtitle!,
+              style: TextStyle(color: muted, fontSize: 14, height: 1.3),
+            ),
+          ),
+      ],
+    );
+    // Let a short value shrink to its natural width before wrapping the
+    // subtitle. Bound long values so the title retains a readable column.
+    final content = detail == null
+        ? labels
+        : LayoutBuilder(
+            builder: (context, box) => Row(
+              children: [
+                Expanded(child: labels),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: box.maxWidth * detailFlex / (3 + detailFlex),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 6),
+                    child: Text(
+                      detail!,
+                      style: TextStyle(color: muted, fontSize: 15),
+                      textAlign: TextAlign.end,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
     return Semantics(
       enabled: enabled,
       child: IgnorePointer(
@@ -231,56 +282,7 @@ class NexioTile extends StatelessWidget {
               child: Row(
                 children: [
                   if (leading != null) ...[leading!, const SizedBox(width: 16)],
-                  Expanded(
-                    flex: 3,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          style: TextStyle(
-                            color: destructive
-                                ? const Color(0xffff3838)
-                                : theme.colorScheme.onSurface,
-                            fontSize: 17,
-                            height: 1.32,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        if (subtitle != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              subtitle!,
-                              style: TextStyle(
-                                color: muted,
-                                fontSize: 14,
-                                height: 1.3,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (detail != null)
-                    Flexible(
-                      flex: detailFlex,
-                      child: Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        heightFactor: 1,
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.only(start: 6),
-                          child: Text(
-                            detail!,
-                            style: TextStyle(color: muted, fontSize: 15),
-                            textAlign: TextAlign.end,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                    ),
+                  Expanded(child: content),
                   if (trailing != null) ...[
                     const SizedBox(width: 6),
                     trailing!,

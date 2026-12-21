@@ -5,6 +5,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
+  for (final direction in TextDirection.values) {
+    testWidgets('a short value returns space to the subtitle $direction', (
+      t,
+    ) async {
+      const subtitle = '123456789012345';
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Directionality(
+              textDirection: direction,
+              child: const SizedBox(
+                width: 310,
+                child: NexioTile(
+                  'Home',
+                  subtitle: subtitle,
+                  detail: 'OK',
+                  trailing: SizedBox(width: 20),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final text = t.getRect(find.text(subtitle));
+      final value = t.getRect(find.text('OK'));
+      expect(text.height, lessThan(25));
+      expect(value.overlaps(text), isFalse);
+      expect(value.center.dx < text.center.dx, direction == TextDirection.rtl);
+    });
+  }
   testWidgets(
     'a supplied color scheme controls the whole surface and primary actions',
     (tester) async {
