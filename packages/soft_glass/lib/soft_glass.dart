@@ -66,8 +66,9 @@ class _GlassState extends State<SoftGlass> {
   void update(Offset? position) {
     if (!widget.trackPointer ||
         !mounted ||
-        widget.material == GlassMaterial.solid)
+        widget.material == GlassMaterial.solid) {
       return;
+    }
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.hasSize || box.size.isEmpty) return;
     setState(
@@ -84,6 +85,10 @@ class _GlassState extends State<SoftGlass> {
     final tint =
         widget.tint ??
         (dark ? const Color(0xB529292C) : const Color(0xA8FFFFFF));
+    final baseColor = solid
+        ? Color.alphaBlend(tint, Theme.of(context).colorScheme.surface)
+        : tint;
+    final focus = !solid && widget.trackPointer ? pointer : null;
     final borderRadius = widget.roundBottom
         ? BorderRadius.circular(widget.radius)
         : BorderRadius.vertical(top: Radius.circular(widget.radius));
@@ -104,9 +109,9 @@ class _GlassState extends State<SoftGlass> {
         ..setFloat(2, widget.radius * dpr)
         ..setFloat(3, widget.refraction * dpr)
         ..setFloat(4, blur * .16 * dpr)
-        ..setFloat(5, pointer?.dx ?? .5)
-        ..setFloat(6, pointer?.dy ?? .5)
-        ..setFloat(7, pointer == null ? 0 : 1);
+        ..setFloat(5, focus?.dx ?? .5)
+        ..setFloat(6, focus?.dy ?? .5)
+        ..setFloat(7, focus == null ? 0 : 1);
       final optical = ui.ImageFilter.shader(lens);
       filter = blur == 0
           ? optical
@@ -150,21 +155,18 @@ class _GlassState extends State<SoftGlass> {
                     ),
                   ),
                 ),
-                color: solid
-                    ? Color.alphaBlend(
-                        tint,
-                        Theme.of(context).colorScheme.surface,
-                      )
-                    : tint,
-                gradient: pointer == null
+                // ShapeDecoration accepts a color or a gradient. Blend the
+                // highlight into the actual tint, including its alpha.
+                color: focus == null ? baseColor : null,
+                gradient: focus == null
                     ? null
                     : RadialGradient(
-                        center: Alignment(
-                          pointer!.dx * 2 - 1,
-                          pointer!.dy * 2 - 1,
-                        ),
+                        center: Alignment(focus.dx * 2 - 1, focus.dy * 2 - 1),
                         radius: 1.3,
-                        colors: const [Color(0x35FFFFFF), Color(0x00FFFFFF)],
+                        colors: [
+                          Color.alphaBlend(const Color(0x35FFFFFF), baseColor),
+                          baseColor,
+                        ],
                       ),
               ),
               child: widget.child,

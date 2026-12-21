@@ -25,7 +25,14 @@ void main() {
         ),
       );
       final target = find.byType(SoftGlass);
-      await tester.tap(target);
+      // Pointer down and up span different frames on real devices.
+      final touch = await tester.startGesture(tester.getCenter(target));
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(tester.takeException(), isNull);
+      await touch.moveBy(const Offset(2, 1));
+      await tester.pump(const Duration(milliseconds: 17));
+      expect(tester.takeException(), isNull);
+      await touch.up();
       await tester.pumpAndSettle();
       expect(tapped, true);
       expect(
