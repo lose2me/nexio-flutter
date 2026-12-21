@@ -1,8 +1,25 @@
 // Dart implementation of SoftGlass surfaces. See NOTICE for attribution.
+import 'dart:math' as math;
 import 'dart:ui' as ui;
+import 'package:flutter/physics.dart';
 // Keep the same Material types on Flutter OH 3.44 and newer Flutter SDKs.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+
+part 'glass_bud.dart';
+part 'glass_melt.dart';
+
+// Packages are namespaced in app bundles. Running this package's own
+// tests or example as the root uses the local shader directory.
+Future<ui.FragmentProgram> _programFromAsset(String asset) async {
+  try {
+    return await ui.FragmentProgram.fromAsset(
+      'packages/soft_glass/shaders/$asset',
+    );
+  } on Exception {
+    return ui.FragmentProgram.fromAsset('shaders/$asset');
+  }
+}
 
 enum GlassMaterial { soft, frost, solid }
 
@@ -37,14 +54,13 @@ class SoftGlass extends StatefulWidget {
   final Color? tint;
   final bool shadow, trackPointer, roundBottom;
   final GlassMaterial material;
+  static ui.FragmentProgram? _ready;
   static Future<ui.FragmentProgram?>? _program;
   static Future<ui.FragmentProgram?> preload() => _program ??= _load();
   static Future<ui.FragmentProgram?> _load() async {
     if (!ui.ImageFilter.isShaderFilterSupported) return null;
     try {
-      return await ui.FragmentProgram.fromAsset(
-        'packages/soft_glass/shaders/lens.frag',
-      );
+      return _ready = await _programFromAsset('lens.frag');
     } catch (error) {
       debugPrint('SoftGlass: using standard backdrop filter ($error)');
       return null;
@@ -61,6 +77,11 @@ class _GlassState extends State<SoftGlass> {
   @override
   void initState() {
     super.initState();
+    final ready = SoftGlass._ready;
+    if (ready != null) {
+      shader = ready.fragmentShader();
+      return;
+    }
     SoftGlass.preload().then((p) {
       if (mounted && p != null) setState(() => shader = p.fragmentShader());
     });
