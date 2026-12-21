@@ -1,3 +1,5 @@
+// Keep the same Material types on Flutter OH 3.44 and newer Flutter SDKs.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:miuix_flutter/miuix_flutter.dart';

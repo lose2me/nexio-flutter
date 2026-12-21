@@ -1,5 +1,7 @@
 // Dart implementation of SoftGlass surfaces. See NOTICE for attribution.
 import 'dart:ui' as ui;
+// Keep the same Material types on Flutter OH 3.44 and newer Flutter SDKs.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 enum GlassMaterial { soft, frost, solid }
@@ -17,13 +19,14 @@ class SoftGlass extends StatefulWidget {
     this.shadow = true,
     this.material = GlassMaterial.soft,
     this.trackPointer = true,
+    this.roundBottom = true,
   }) : assert(radius >= 0),
        assert(blur >= 0),
        assert(refraction >= 0);
   final Widget child;
   final double radius, blur, refraction;
   final Color? tint;
-  final bool shadow, trackPointer;
+  final bool shadow, trackPointer, roundBottom;
   final GlassMaterial material;
   static Future<ui.FragmentProgram?>? _program;
   static Future<ui.FragmentProgram?> preload() => _program ??= _load();
@@ -61,8 +64,12 @@ class _GlassState extends State<SoftGlass> {
   }
 
   void update(Offset? position) {
-    if (!widget.trackPointer || !mounted) return;
-    final box = context.findRenderObject() as RenderBox;
+    if (!widget.trackPointer ||
+        !mounted ||
+        widget.material == GlassMaterial.solid)
+      return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || box.size.isEmpty) return;
     setState(
       () => pointer = position == null
           ? null
@@ -77,7 +84,9 @@ class _GlassState extends State<SoftGlass> {
     final tint =
         widget.tint ??
         (dark ? const Color(0xB529292C) : const Color(0xA8FFFFFF));
-    final borderRadius = BorderRadius.circular(widget.radius);
+    final borderRadius = widget.roundBottom
+        ? BorderRadius.circular(widget.radius)
+        : BorderRadius.vertical(top: Radius.circular(widget.radius));
     final shape = RoundedSuperellipseBorder(borderRadius: borderRadius);
     final blur = widget.blur;
     final lens = shader;

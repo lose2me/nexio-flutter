@@ -1,5 +1,7 @@
 // Miuix interactions and blur, adapted to Flutter's gesture arena.
 import 'dart:ui' as ui;
+// Keep the same Material types on Flutter OH 3.44 and newer Flutter SDKs.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -11,9 +13,10 @@ class MiuixSwitch extends StatefulWidget {
     required this.value,
     required this.onChanged,
     this.activeColor = miuixBlue,
+    this.haptics = true,
     this.label,
   });
-  final bool value;
+  final bool value, haptics;
   final ValueChanged<bool>? onChanged;
   final Color activeColor;
   final String? label;
@@ -25,7 +28,7 @@ class _SwitchState extends State<MiuixSwitch> {
   double? drag;
   void change(bool value) {
     if (value == widget.value || widget.onChanged == null) return;
-    HapticFeedback.selectionClick();
+    if (widget.haptics) HapticFeedback.selectionClick();
     widget.onChanged!(value);
   }
 
@@ -70,8 +73,9 @@ class _SwitchState extends State<MiuixSwitch> {
           onHorizontalDragEnd: enabled
               ? (e) {
                   final v = e.velocity.pixelsPerSecond.dx * (rtl ? -1 : 1);
-                  change(v.abs() > 320 ? v > 0 : (drag ?? t) > .5);
+                  final next = v.abs() > 320 ? v > 0 : (drag ?? t) > .5;
                   setState(() => drag = null);
+                  change(next);
                 }
               : null,
           onHorizontalDragCancel: () => setState(() => drag = null),

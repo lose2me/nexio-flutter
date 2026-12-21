@@ -1,8 +1,26 @@
+// Keep the same Material types on Flutter OH 3.44 and newer Flutter SDKs.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
+  testWidgets(
+    'a scaffold footer is bounded by its text and does not cover the body',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: const Text('body'),
+            bottomNavigationBar: NexioButton('Save', onPressed: () {}),
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byType(NexioButton)).height, 50);
+      expect(tester.getSize(find.byType(NexioButton)).width, 800);
+      expect(find.text('body').hitTestable(), findsOneWidget);
+    },
+  );
   testWidgets('all native vector glyphs paint at both sizes', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

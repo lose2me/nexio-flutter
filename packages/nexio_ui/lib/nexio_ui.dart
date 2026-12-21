@@ -1,4 +1,6 @@
 // Adapted from NexioUI's grouped preferences, buttons and press feedback.
+// Keep the same Material types on Flutter OH 3.44 and newer Flutter SDKs.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 export 'icons.dart';
 
@@ -186,7 +188,7 @@ class NexioTile extends StatelessWidget {
             scale: .984,
             child: Container(
               constraints: BoxConstraints(
-                minHeight: subtitle == null ? height : height + 16,
+                minHeight: subtitle == null ? height : height + 18,
               ),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
               child: Row(
@@ -229,6 +231,7 @@ class NexioTile extends StatelessWidget {
                       flex: 2,
                       child: Align(
                         alignment: AlignmentDirectional.centerEnd,
+                        heightFactor: 1,
                         child: Padding(
                           padding: const EdgeInsetsDirectional.only(start: 6),
                           child: Text(
@@ -289,7 +292,6 @@ class NexioButton extends StatelessWidget {
       child: NexioPress(
         onTap: onPressed,
         child: Container(
-          alignment: Alignment.center,
           constraints: const BoxConstraints(minHeight: 50),
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
           decoration: BoxDecoration(
@@ -305,26 +307,29 @@ class NexioButton extends StatelessWidget {
                   ]
                 : null,
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, color: fg, size: 20),
-                const SizedBox(width: 6),
-              ],
-              Flexible(
-                child: Text(
-                  text,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    color: fg.withValues(alpha: onPressed == null ? .38 : 1),
+          child: Align(
+            heightFactor: 1,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, color: fg, size: 20),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      color: fg.withValues(alpha: onPressed == null ? .38 : 1),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
