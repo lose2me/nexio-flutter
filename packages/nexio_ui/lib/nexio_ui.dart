@@ -23,6 +23,7 @@ part 'number_picker.dart';
 part 'date_picker.dart';
 part 'range_grid.dart';
 part 'checkbox.dart';
+part 'preference_focus.dart';
 part 'top_bar_material.dart';
 
 const nexioBlue = Color(0xff3482ff);
@@ -323,43 +324,50 @@ class NexioTile extends StatelessWidget {
               ],
             ),
           );
-    return Semantics(
-      enabled: enabled,
-      child: IgnorePointer(
-        ignoring: !enabled,
-        child: Opacity(
-          opacity: enabled ? 1 : .38,
-          child: NexioPress(
-            onTap: onTap,
-            onLongPress: onLongPress,
-            scale: .984,
-            child: Container(
-              constraints: BoxConstraints(
-                minHeight: subtitle == null ? height : height + 18,
-              ),
-              padding: EdgeInsetsDirectional.fromSTEB(
-                16,
-                5,
-                leading == null ? 16 : 13,
-                5,
-              ),
-              child: Row(
-                children: [
-                  if (leading != null) ...[leading!, const SizedBox(width: 16)],
-                  Expanded(child: content),
-                  if (trailing != null) ...[
-                    const SizedBox(width: 6),
-                    trailing!,
+    return NexioPreferenceFocus.mark(
+      context,
+      title,
+      Semantics(
+        enabled: enabled,
+        child: IgnorePointer(
+          ignoring: !enabled,
+          child: Opacity(
+            opacity: enabled ? 1 : .38,
+            child: NexioPress(
+              onTap: onTap,
+              onLongPress: onLongPress,
+              scale: .984,
+              child: Container(
+                constraints: BoxConstraints(
+                  minHeight: subtitle == null ? height : height + 18,
+                ),
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  16,
+                  5,
+                  leading == null ? 16 : 13,
+                  5,
+                ),
+                child: Row(
+                  children: [
+                    if (leading != null) ...[
+                      leading!,
+                      const SizedBox(width: 16),
+                    ],
+                    Expanded(child: content),
+                    if (trailing != null) ...[
+                      const SizedBox(width: 6),
+                      trailing!,
+                    ],
+                    if (chevron ?? (onTap != null && trailing == null))
+                      NexioIcon(
+                        Directionality.of(context) == TextDirection.rtl
+                            ? NexioSymbol.chevronBackward
+                            : NexioSymbol.chevronForward,
+                        color: muted,
+                        size: 17,
+                      ),
                   ],
-                  if (chevron ?? (onTap != null && trailing == null))
-                    NexioIcon(
-                      Directionality.of(context) == TextDirection.rtl
-                          ? NexioSymbol.chevronBackward
-                          : NexioSymbol.chevronForward,
-                      color: muted,
-                      size: 17,
-                    ),
-                ],
+                ),
               ),
             ),
           ),
@@ -469,8 +477,14 @@ class NexioSearch extends StatelessWidget {
     this.onChanged,
     this.focusNode,
     this.onSubmitted,
+    this.fillColor,
+    this.clearLabel,
+    this.onClear,
   });
   final String hint;
+  final String? clearLabel;
+  final VoidCallback? onClear;
+  final Color? fillColor;
   final TextEditingController? controller;
   final FocusNode? focusNode;
   final ValueChanged<String>? onChanged, onSubmitted;
@@ -499,10 +513,22 @@ class NexioSearch extends StatelessWidget {
         ),
       ),
       prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      suffixIcon: onClear == null
+          ? null
+          : IconButton(
+              tooltip: clearLabel,
+              icon: Icon(
+                Icons.cancel,
+                size: 20,
+                color: Theme.of(context).hintColor,
+              ),
+              onPressed: onClear,
+            ),
+      suffixIconConstraints: const BoxConstraints(maxHeight: 44, maxWidth: 48),
       filled: true,
-      fillColor: Theme.of(
-        context,
-      ).colorScheme.onSurface.withValues(alpha: .055),
+      fillColor:
+          fillColor ??
+          Theme.of(context).colorScheme.onSurface.withValues(alpha: .055),
       border: OutlineInputBorder(
         borderSide: BorderSide.none,
         borderRadius: BorderRadius.circular(40),
