@@ -3,6 +3,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
+  testWidgets('all native vector glyphs paint at both sizes', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Wrap(
+          children: [
+            for (final size in [18.0, 40.0])
+              for (final icon in NexioSymbol.values)
+                NexioIcon(icon, size: size),
+          ],
+        ),
+      ),
+    );
+    expect(
+      find.byType(NexioIcon),
+      findsNWidgets(NexioSymbol.values.length * 2),
+    );
+  });
   for (final brightness in Brightness.values) {
     testWidgets('large labels, disabled and enabled rows $brightness', (
       tester,

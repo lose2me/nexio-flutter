@@ -1,5 +1,6 @@
 // Adapted from NexioUI's grouped preferences, buttons and press feedback.
 import 'package:flutter/material.dart';
+export 'icons.dart';
 
 const nexioBlue = Color(0xff3482ff);
 const nexioMuted = Color(0xff8b9bb3);
