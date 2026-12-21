@@ -13,6 +13,7 @@ export 'icons.dart';
 
 part 'navigation.dart';
 part 'morph_menu.dart';
+part 'morph_transition.dart';
 part 'option_dropdown.dart';
 part 'number_picker.dart';
 part 'date_picker.dart';
