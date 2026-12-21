@@ -26,6 +26,7 @@ class NexioMorphMenu extends StatefulWidget {
     required this.label,
     required this.child,
     required this.items,
+    this.description,
     this.group,
     this.controller,
     this.surfaceBuilder,
@@ -38,6 +39,9 @@ class NexioMorphMenu extends StatefulWidget {
   final String label;
   final Widget child;
   final List<NexioMenuItem> items;
+
+  /// Optional explanatory text. Leave [items] empty for an information popover.
+  final String? description;
   final NexioMenuGroup? group;
   final MenuController? controller;
   final Widget Function(BuildContext context, double radius, Widget child)?
@@ -332,6 +336,20 @@ class _MorphMenuState extends State<NexioMorphMenu>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (!second && widget.description != null)
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(
+                widget.description!,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.42,
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: .62),
+                ),
+              ),
+            ),
           if (group != null)
             _row(
               context,
@@ -433,7 +451,8 @@ class _MorphMenuState extends State<NexioMorphMenu>
     final contentHeight =
         16 +
         rows * math.max(44, textSize * 1.3 + 14) +
-        (group == null ? 0 : 80);
+        (group == null ? 0 : 80) +
+        (widget.description == null ? 0 : 8 * textSize);
     final upward = below < contentHeight && above > below;
     final height = math.max(0.0, upward ? above : below);
     final align = Alignment(rtl ? -1 : 1, upward ? 1 : -1);

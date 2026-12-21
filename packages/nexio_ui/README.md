@@ -77,6 +77,8 @@ NexioMorphMenu(
 
 展开的平板侧栏可用 `NexioBar.itemBuilder` 横排图标和文字，保留拖动、键盘焦点和选中状态。
 
+说明弹窗可将提示文字传给 `NexioMorphMenu` 的 `description`，把 `items` 设为空列表。
+
 设置页可用 `NexioOptionDropdown<int>(title: '视图', value: mode, options: const {0: '周', 1: '月'}, onChanged: changeView)`。点击整行或长按拖选，菜单会避开键盘和折叠屏铰链。
 
 `NexioMorphTransition` 让卡片从点按位置展开并在返回时收起。将全局逻辑像素矩形传入 `anchor`，将路由动画传入 `animation`。多张卡片可用 `index` 和 `count` 错开时间，已有弹簧曲线时可设 `preEased: true`。对文字卡片可将 `containColor` 设为卡片底色，展开时所有文字会随可用区域缩放。

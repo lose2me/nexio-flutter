@@ -73,12 +73,16 @@ class NexioActionDropdown extends StatelessWidget {
       detail: detail,
       detailFlex: 3,
       enabled: enabled,
-      trailing: Icon(
-        Icons.unfold_more_rounded,
-        size: 20,
-        color: enabled
-            ? Theme.of(context).hintColor
-            : Theme.of(context).disabledColor,
+      trailing: Align(
+        widthFactor: .625,
+        heightFactor: 1,
+        child: NexioIcon(
+          NexioSymbol.arrowUpDown,
+          size: 16,
+          color: enabled
+              ? Theme.of(context).hintColor
+              : Theme.of(context).disabledColor,
+        ),
       ),
     );
     if (!enabled) return trigger;

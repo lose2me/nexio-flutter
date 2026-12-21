@@ -5,6 +5,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
+  testWidgets(
+    'a description-only menu opens at its trigger and consumes the outside tap',
+    (t) async {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: nexioTheme(),
+          home: const Scaffold(
+            body: Align(
+              alignment: Alignment.bottomRight,
+              child: NexioMorphMenu(
+                label: 'Info',
+                description: 'A rule across two weeks',
+                items: [],
+                child: SizedBox.square(
+                  dimension: 44,
+                  child: NexioIcon(NexioSymbol.info),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final icon = find.byType(NexioIcon);
+      await t.tap(icon);
+      await t.pumpAndSettle();
+      final text = find.text('A rule across two weeks');
+      expect(text, findsOneWidget);
+      expect(t.getCenter(text).dy, lessThan(t.getCenter(icon).dy));
+      await t.tapAt(const Offset(12, 12));
+      await t.pumpAndSettle();
+      expect(text, findsNothing);
+    },
+  );
   final button = find.byKey(const ValueKey('button'));
   final primary = find.byKey(const ValueKey('surface'));
   late MenuController controller;
