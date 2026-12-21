@@ -18,6 +18,8 @@ import 'package:nexio_ui/nexio_ui.dart';
 return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", onTap: () {})]);
 ```
 
+`NexioPress` 在触摸开始时显示按压反馈，滑动或取消会复位，点击和长按由 Flutter 手势系统判定。开启减少动态效果后保留操作并关闭缩放。
+
 弹窗的并排操作可用 `NexioButton("确定", flat: true, onPressed: save)`。
 
 仅覆盖课表应用使用的组件，不提供 Kotlin 库的全部 API。

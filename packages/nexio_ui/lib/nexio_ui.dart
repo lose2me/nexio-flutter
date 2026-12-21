@@ -6,6 +6,7 @@ import 'dart:math' as math;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart' show computeHitSlop, kPrimaryButton;
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'icons.dart';
@@ -108,21 +109,72 @@ class NexioPress extends StatefulWidget {
   State<NexioPress> createState() => _PressState();
 }
 
-class _PressState extends State<NexioPress> {
-  bool pressed = false;
-  void update(bool value) {
-    if (mounted && pressed != value) setState(() => pressed = value);
+class _PressState extends State<NexioPress>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _controller;
+  AnimationController get response =>
+      _controller ??= AnimationController.unbounded(vsync: this, value: 1);
+  PointerDownEvent? down;
+  late double slop;
+  bool focused = false;
+
+  // Visual feedback starts on contact. Only GestureDetector can commit an
+  // action, so scrolling or losing the gesture arena cannot activate a row.
+  void begin(PointerDownEvent event) {
+    if (down != null || event.buttons & kPrimaryButton == 0) return;
+    down = event;
+    slop = computeHitSlop(event.kind, MediaQuery.gestureSettingsOf(context));
+    // Seed a visible first frame, even for a tap shorter than one vsync.
+    response.value += (widget.scale - response.value) * .25;
+    animate();
+  }
+
+  void move(PointerMoveEvent event) {
+    final start = down;
+    if (start == null || start.pointer != event.pointer) return;
+    if ((event.position - start.position).distanceSquared > slop * slop) {
+      down = null;
+      animate(cancel: true);
+    }
+  }
+
+  void end(PointerEvent event) {
+    if (event.pointer != down?.pointer) return;
+    down = null;
+    animate(cancel: event is PointerCancelEvent);
+  }
+
+  void animate({bool cancel = false}) {
+    final pressed = down != null || focused;
+    response.animateTo(
+      pressed ? widget.scale : 1,
+      duration: Duration(milliseconds: pressed || cancel ? 94 : 290),
+      curve: pressed || cancel ? Curves.easeOutCubic : Curves.easeOutBack,
+    );
+  }
+
+  @override
+  void dispose() {
+    // A drag can replace the card while its original pointer is still down.
+    down = null;
+    _controller?.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     if (widget.onTap == null && widget.onLongPress == null) return widget.child;
+    final motion =
+        !MediaQuery.disableAnimationsOf(context) && widget.scale != 1;
     return Semantics(
       button: true,
       label: widget.label,
       child: FocusableActionDetector(
         mouseCursor: SystemMouseCursors.click,
-        onShowFocusHighlight: update,
+        onShowFocusHighlight: (value) {
+          focused = value;
+          if (motion) animate();
+        },
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
@@ -135,14 +187,16 @@ class _PressState extends State<NexioPress> {
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
           onLongPress: widget.onLongPress,
-          onTapDown: (_) => update(true),
-          onTapCancel: () => update(false),
-          onTapUp: (_) => update(false),
-          child: AnimatedScale(
-            scale: pressed ? widget.scale : 1,
-            duration: Duration(milliseconds: pressed ? 110 : 290),
-            curve: pressed ? Curves.easeOut : Curves.easeOutBack,
-            child: widget.child,
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: motion ? begin : null,
+            onPointerMove: move,
+            onPointerUp: end,
+            onPointerCancel: end,
+            child: ScaleTransition(
+              scale: motion ? response : const AlwaysStoppedAnimation(1),
+              child: widget.child,
+            ),
           ),
         ),
       ),
