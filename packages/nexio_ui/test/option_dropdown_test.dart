@@ -1,0 +1,109 @@
+import 'dart:ui' as ui;
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nexio_ui/nexio_ui.dart';
+
+void main() {
+  const surface = ValueKey('dropdown');
+  late List<int> picked;
+  Future<void> show(
+    WidgetTester tester, {
+    bool disabled = false,
+    bool rtl = false,
+  }) async {
+    picked = [];
+    // OverlayPortal inherits its view insets from the root overlay.
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 280 * tester.view.devicePixelRatio,
+    );
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          resizeToAvoidBottomInset: false,
+          body: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(800, 600),
+              displayFeatures: [
+                ui.DisplayFeature(
+                  bounds: Rect.fromLTWH(390, 0, 20, 600),
+                  type: ui.DisplayFeatureType.hinge,
+                  state: ui.DisplayFeatureState.unknown,
+                ),
+              ],
+              disableAnimations: true,
+            ),
+            child: Directionality(
+              textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+              child: Padding(
+                padding: EdgeInsets.only(left: rtl ? 178 : 412, top: 230),
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(
+                    width: 210,
+                    child: NexioOptionDropdown<int>(
+                      title: 'Layout',
+                      value: 1,
+                      width: 270,
+                      options: const {
+                        0: 'Week',
+                        1: 'Agenda',
+                        2: 'Month',
+                        3: 'Day',
+                      },
+                      onChanged: disabled ? null : picked.add,
+                      surfaceBuilder: (c, radius, child) =>
+                          Material(key: surface, child: child),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Layout'), warnIfMissed: !disabled);
+    await tester.pumpAndSettle();
+  }
+
+  for (final rtl in [true, false]) {
+    testWidgets('avoid hinge and keyboard, whole trigger opens, rtl=$rtl', (
+      tester,
+    ) async {
+      await show(tester, rtl: rtl);
+      final rect = tester.getRect(find.byKey(surface));
+      expect(rect.bottom, lessThanOrEqualTo(320));
+      if (rtl) {
+        expect(rect.right, lessThanOrEqualTo(390));
+      } else {
+        expect(rect.left, greaterThanOrEqualTo(410));
+      }
+      expect(find.text('Agenda'), findsNWidgets(2));
+      await tester.tap(find.text('Month'));
+      await tester.pumpAndSettle();
+      expect(picked, [2]);
+      expect(find.byKey(surface), findsNothing);
+    });
+  }
+
+  testWidgets('cancelling or choosing the current item emits no change', (
+    tester,
+  ) async {
+    await show(tester);
+    await tester.tap(find.text('Agenda').last);
+    await tester.pumpAndSettle();
+    expect(picked, isEmpty);
+    await tester.tap(find.text('Layout'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(30, 30));
+    await tester.pumpAndSettle();
+    expect(picked, isEmpty);
+    expect(find.byKey(surface), findsNothing);
+  });
+  testWidgets('disabled preference does not open', (tester) async {
+    await show(tester, disabled: true);
+    expect(find.byKey(surface), findsNothing);
+  });
+}

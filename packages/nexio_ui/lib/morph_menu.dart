@@ -31,6 +31,8 @@ class NexioMorphMenu extends StatefulWidget {
     this.surfaceBuilder,
     this.haptics = true,
     this.width = 200,
+    this.keepTriggerVisible = false,
+    this.anchorPadding = EdgeInsets.zero,
   }) : assert(width >= 140);
 
   final String label;
@@ -42,6 +44,12 @@ class NexioMorphMenu extends StatefulWidget {
   surfaceBuilder;
   final bool haptics;
   final double width;
+
+  /// Keep a surrounding label visible for a preference row.
+  final bool keepTriggerVisible;
+
+  /// Restrict the origin of the transition without reducing the hit target.
+  final EdgeInsetsGeometry anchorPadding;
 
   @override
   State<NexioMorphMenu> createState() => _MorphMenuState();
@@ -206,14 +214,16 @@ class _MorphMenuState extends State<NexioMorphMenu>
           child: NexioPress(
             label: widget.label,
             onTap: controller.open,
-            child: AnimatedBuilder(
-              animation: size,
-              child: child,
-              builder: (_, trigger) => Opacity(
-                opacity: (1 - size.value * 2).clamp(0.0, 1.0),
-                child: trigger,
-              ),
-            ),
+            child: widget.keepTriggerVisible
+                ? child!
+                : AnimatedBuilder(
+                    animation: size,
+                    child: child,
+                    builder: (_, trigger) => Opacity(
+                      opacity: (1 - size.value * 2).clamp(0.0, 1.0),
+                      child: trigger,
+                    ),
+                  ),
           ),
         ),
       ),
@@ -261,7 +271,9 @@ class _MorphMenuState extends State<NexioMorphMenu>
                       style: TextStyle(
                         fontSize: 16,
                         height: 1.3,
-                        color: theme.colorScheme.onSurface,
+                        color: selected == true
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurface,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -359,23 +371,53 @@ class _MorphMenuState extends State<NexioMorphMenu>
 
   Widget _overlay(BuildContext context, RawMenuOverlayInfo info) {
     final screen = info.overlaySize;
-    final inset = MediaQuery.viewPaddingOf(context);
-    final maxWidth = math.max(0.0, screen.width - inset.horizontal - 16);
+    final media = MediaQuery.of(context);
+    final direction = Directionality.of(context);
+    final rtl = direction == TextDirection.rtl;
+    final padded = widget.anchorPadding
+        .resolve(direction)
+        .deflateRect(info.anchorRect);
+    final anchor = padded.isEmpty ? info.anchorRect : padded;
+    final full = Offset.zero & screen;
+    final panels = DisplayFeatureSubScreen.subScreensInBounds(
+      full,
+      DisplayFeatureSubScreen.avoidBounds(media),
+    );
+    // Constrain to the trigger's pane, even for a narrow split or tabletop fold.
+    final panel = panels.firstWhere(
+      (r) => r.contains(anchor.center),
+      orElse: () => full,
+    );
+    final inset = media.viewPadding;
+    final keyboard = media.viewInsets;
+    final available = panel
+        .intersect(
+          Rect.fromLTRB(
+            math.max(inset.left, keyboard.left),
+            math.max(inset.top, keyboard.top),
+            screen.width - math.max(inset.right, keyboard.right),
+            screen.height - math.max(inset.bottom, keyboard.bottom),
+          ),
+        )
+        .deflate(8);
+    final bounds = available.isEmpty ? panel : available;
+    final maxWidth = bounds.width;
     final textSize = MediaQuery.textScalerOf(context).scale(16);
     final width = math.min(
       maxWidth,
       widget.width + math.max(0.0, textSize - 16) * 6,
     );
-    final anchor = info.anchorRect;
-    final left = (anchor.right - width).clamp(
-      inset.left + 8.0,
-      math.max(inset.left + 8.0, screen.width - inset.right - width - 8),
+    final left = (rtl ? anchor.left : anchor.right - width).clamp(
+      bounds.left,
+      math.max(bounds.left, bounds.right - width),
     );
-    final above = anchor.bottom - inset.top - 8;
-    final below = screen.height - anchor.top - inset.bottom - 8;
+    final top = anchor.top.clamp(bounds.top, bounds.bottom);
+    final bottom = anchor.bottom.clamp(bounds.top, bounds.bottom);
+    final above = bottom - bounds.top;
+    final below = bounds.bottom - top;
     final upward = below < 250 && above > below;
     final height = math.max(0.0, upward ? above : below);
-    final align = upward ? Alignment.bottomRight : Alignment.topRight;
+    final align = Alignment(rtl ? -1 : 1, upward ? 1 : -1);
     final main = SizedBox(width: width, child: _entries(context, false));
     final sub = widget.group == null
         ? null
@@ -393,8 +435,8 @@ class _MorphMenuState extends State<NexioMorphMenu>
           ),
           Positioned(
             left: left.toDouble(),
-            top: upward ? null : anchor.top,
-            bottom: upward ? screen.height - anchor.bottom : null,
+            top: upward ? null : top,
+            bottom: upward ? screen.height - bottom : null,
             width: width,
             height: height,
             child: Align(
@@ -427,7 +469,8 @@ class _MorphMenuState extends State<NexioMorphMenu>
     Widget main,
     Widget? sub,
   ) {
-    final align = upward ? Alignment.bottomRight : Alignment.topRight;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final align = Alignment(rtl ? -1 : 1, upward ? 1 : -1);
     final alignment = upward ? Alignment.bottomCenter : Alignment.topCenter;
     final direction = upward ? -1.0 : 1.0;
     final f = size.value.clamp(0.0, 1.05);
@@ -456,7 +499,7 @@ class _MorphMenuState extends State<NexioMorphMenu>
       scale: math.max(1, f),
       alignment: align,
       child: FractionalTranslation(
-        translation: Offset(-shift, direction * shift),
+        translation: Offset(rtl ? shift : -shift, direction * shift),
         child: Stack(
           alignment: align,
           children: [

@@ -56,3 +56,5 @@ NexioMorphMenu(
 `NexioRangeGrid` 的编号从 1 开始。点按格子切换选中，长按后滑动可追加连续区间，滑回起点可撤回本次追加。单选时传入 `multiple: false`。
 
 展开的平板侧栏可用 `NexioBar.itemBuilder` 横排图标和文字，保留拖动、键盘焦点和选中状态。
+
+设置页可用 `NexioOptionDropdown<int>(title: '视图', value: mode, options: const {0: '周', 1: '月'}, onChanged: changeView)`。点击整行或长按拖选，菜单会避开键盘和折叠屏铰链。
