@@ -2,10 +2,12 @@
 // Keep the same Material types on Flutter OH 3.44 and newer Flutter SDKs.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'icons.dart';
 export 'icons.dart';
 
 part 'navigation.dart';
+part 'number_picker.dart';
 
 const nexioBlue = Color(0xff3482ff);
 const nexioMuted = Color(0xff8b9bb3);

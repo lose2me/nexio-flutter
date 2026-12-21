@@ -1,5 +1,5 @@
 name: nexio_ui
-version: 0.2.0
+version: 0.3.0
 description: Flutter port of nexio_ui controls and effects used by Nexio Schedule.
 repository: https://github.com/lose2me/nexio-flutter/tree/main/packages/nexio_ui
 publish_to: none

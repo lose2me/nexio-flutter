@@ -34,3 +34,5 @@ NexioBar(
   onSelected: (i) => setState(() => selectedIndex = i),
 )
 ```
+
+数字滚轮使用 `NexioPickerController(min: 0, max: 23, initial: 8, wrap: true)` 和 `NexioNumberPicker(controller: hour, label: '小时')`。确认时读取 `hour.value` 即可获取滚动中最靠近中心的值。页面销毁时调用 `hour.dispose()`。
