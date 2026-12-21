@@ -51,8 +51,14 @@ class _MatchState extends State<_Match> with SingleTickerProviderStateMixin {
   Future<void> locate() async {
     if (!mounted) return;
     final reduce = MediaQuery.disableAnimationsOf(context);
-    await Scrollable.ensureVisible(
+    // The destination has already selected the correct pane. Walking up to
+    // an outer NestedScrollView would start a second scroll that cancels
+    // the one bringing this preference into view.
+    await Scrollable.maybeOf(
       context,
+      axis: Axis.vertical,
+    )?.position.ensureVisible(
+      context.findRenderObject()!,
       alignment: .42,
       duration: reduce ? Duration.zero : const Duration(milliseconds: 240),
       curve: Curves.easeOutCubic,
@@ -90,6 +96,5 @@ class _MatchState extends State<_Match> with SingleTickerProviderStateMixin {
 class _TwoPulses extends Animatable<double> {
   const _TwoPulses();
   @override
-  double transform(double t) =>
-      0.5 - 0.5 * math.cos(4 * math.pi * t);
+  double transform(double t) => 0.5 - 0.5 * math.cos(4 * math.pi * t);
 }

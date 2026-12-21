@@ -24,7 +24,7 @@ return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", on
 
 `NexioCheckbox(value: selected, label: "单周", onTap: toggle)` 支持三态选择。传入 `null` 表示只选中一部分。如果整行已经负责点击与文字，可以把 `NexioCheckMark(value: selected)` 放在行尾。
 
-`NexioSegmentedControl(options: labels, index: index, onSelected: select)` 支持点按、拖动和快甩。它和 `NexioBar` 共用选中块动效，支持双向文字和减少动态效果。
+`NexioSegmentedControl(options: labels, index: index, onSelected: select)` 支持点按、拖动和快甩。它和 `NexioBar` 共用选中块动效，支持双向文字和减少动态效果。固定在页头时，用 `NexioSegmentedControl.heightOf(context)` 预留随字号变化的高度。
 
 `NexioPageIndicator(labels: labels, position: page, onSelected: select)` 接收连续的翻页位置。选中胶囊会随手指在相邻页面间伸缩，支持点按跳转与双向文字。
 

@@ -110,12 +110,12 @@ class NexioSegmentedControl extends StatelessWidget {
   final bool haptics;
   final Key? indicatorKey;
 
+  /// Full height including the 4dp inset on each edge, for pinned headers.
+  static double heightOf(BuildContext context) =>
+      math.max(34.0, MediaQuery.textScalerOf(context).scale(14) * 1.4 + 14) + 8;
   @override
   Widget build(BuildContext context) {
-    final height = math.max(
-      34.0,
-      MediaQuery.textScalerOf(context).scale(14) * 1.4 + 14,
-    );
+    final height = heightOf(context) - 8;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: ShapeDecoration(

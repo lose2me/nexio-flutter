@@ -171,6 +171,36 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets(
+    'disabled text has one shared color, independent of the prior subtitle or detail alpha',
+    (t) async {
+      for (final brightness in Brightness.values) {
+        final theme = nexioTheme(brightness: brightness);
+        await t.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            themeAnimationDuration: Duration.zero,
+            home: Scaffold(
+              body: const NexioOptionDropdown<int>(
+                title: 'Inactive',
+                subtitle: 'No selection',
+                value: 1,
+                options: {1: 'Only option'},
+                onChanged: null,
+              ),
+            ),
+          ),
+        );
+        for (final text in ['Inactive', 'No selection', 'Only option']) {
+          expect(
+            t.widget<Text>(find.text(text)).style!.color,
+            theme.disabledColor,
+          );
+        }
+      }
+    },
+  );
+
   testWidgets('disabled preference does not open', (tester) async {
     await show(tester, disabled: true);
     expect(find.byKey(surface), findsNothing);

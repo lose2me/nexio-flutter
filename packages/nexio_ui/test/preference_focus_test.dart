@@ -31,6 +31,47 @@ void main() {
       ),
     ),
   );
+  testWidgets('the outer header cannot cancel the inner preference scroll', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NexioPreferenceFocus(
+            title: 'A result',
+            request: 4,
+            child: NestedScrollView(
+              headerSliverBuilder: (c, scrolled) => [
+                const SliverAppBar(
+                  pinned: true,
+                  expandedHeight: 116,
+                  title: Text('Top'),
+                ),
+              ],
+              body: PageView(
+                children: [
+                  SingleChildScrollView(
+                    primary: true,
+                    child: const Column(
+                      children: [
+                        SizedBox(height: 950),
+                        NexioTile('A result'),
+                        SizedBox(height: 900),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('A result').hitTestable(), findsOneWidget);
+    expect(t.getCenter(find.text('A result')).dy, inExclusiveRange(100, 560));
+  });
+
   final row = find.text('Target').last;
   final pulse = find.descendant(
     of: find.byType(NexioPreferenceFocus),

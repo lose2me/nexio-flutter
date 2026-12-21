@@ -69,6 +69,7 @@ ThemeData nexioTheme({
     dividerColor: divider,
     dividerTheme: DividerThemeData(color: divider),
     hintColor: scheme.onSurfaceVariant,
+    disabledColor: dark ? const Color(0xff666666) : const Color(0xffb2b2b2),
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,
     appBarTheme: AppBarTheme(
@@ -253,6 +254,7 @@ class NexioTile extends StatelessWidget {
     this.subtitle,
     this.detail,
     this.detailColor,
+    this.titleColor,
     this.leading,
     this.trailing,
     this.onTap,
@@ -265,7 +267,7 @@ class NexioTile extends StatelessWidget {
   }) : assert(detailFlex > 0);
   final String title;
   final String? subtitle, detail;
-  final Color? detailColor;
+  final Color? detailColor, titleColor;
   final Widget? leading, trailing;
   final VoidCallback? onTap, onLongPress;
   final bool? chevron;
@@ -277,7 +279,12 @@ class NexioTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.hintColor;
+    final muted = enabled ? theme.hintColor : theme.disabledColor;
+    final summary = enabled
+        ? theme.colorScheme.onSurface.withValues(
+            alpha: theme.brightness == Brightness.dark ? .5 : .6,
+          )
+        : muted;
     final labels = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -285,9 +292,12 @@ class NexioTile extends StatelessWidget {
         Text(
           title,
           style: TextStyle(
-            color: destructive
-                ? const Color(0xffff3838)
-                : theme.colorScheme.onSurface,
+            color: !enabled
+                ? muted
+                : titleColor ??
+                      (destructive
+                          ? const Color(0xffff3838)
+                          : theme.colorScheme.onSurface),
             fontSize: 17,
             height: 1.32,
             fontWeight: FontWeight.w500,
@@ -298,7 +308,7 @@ class NexioTile extends StatelessWidget {
             padding: const EdgeInsets.only(top: 2),
             child: Text(
               subtitle!,
-              style: TextStyle(color: muted, fontSize: 14, height: 1.3),
+              style: TextStyle(color: summary, fontSize: 14, height: 1.3),
             ),
           ),
       ],
@@ -320,7 +330,7 @@ class NexioTile extends StatelessWidget {
                     child: Text(
                       detail!,
                       style: TextStyle(
-                        color: detailColor ?? muted,
+                        color: enabled ? detailColor ?? muted : muted,
                         fontSize: 15,
                       ),
                       textAlign: TextAlign.end,
@@ -339,43 +349,37 @@ class NexioTile extends StatelessWidget {
         enabled: enabled,
         child: IgnorePointer(
           ignoring: !enabled,
-          child: Opacity(
-            opacity: enabled ? 1 : .38,
-            child: NexioPress(
-              onTap: onTap,
-              onLongPress: onLongPress,
-              scale: .984,
-              child: Container(
-                constraints: BoxConstraints(
-                  minHeight: subtitle == null ? height : height + 18,
-                ),
-                padding: EdgeInsetsDirectional.fromSTEB(
-                  16,
-                  5,
-                  leading == null ? 16 : 13,
-                  5,
-                ),
-                child: Row(
-                  children: [
-                    if (leading != null) ...[
-                      leading!,
-                      const SizedBox(width: 16),
-                    ],
-                    Expanded(child: content),
-                    if (trailing != null) ...[
-                      const SizedBox(width: 6),
-                      trailing!,
-                    ],
-                    if (chevron ?? (onTap != null && trailing == null))
-                      NexioIcon(
-                        Directionality.of(context) == TextDirection.rtl
-                            ? NexioSymbol.chevronBackward
-                            : NexioSymbol.chevronForward,
-                        color: muted,
-                        size: 17,
-                      ),
+          child: NexioPress(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            scale: .984,
+            child: Container(
+              constraints: BoxConstraints(
+                minHeight: subtitle == null ? height : height + 20,
+              ),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                16,
+                5,
+                leading == null ? 16 : 13,
+                5,
+              ),
+              child: Row(
+                children: [
+                  if (leading != null) ...[leading!, const SizedBox(width: 16)],
+                  Expanded(child: content),
+                  if (trailing != null) ...[
+                    const SizedBox(width: 6),
+                    trailing!,
                   ],
-                ),
+                  if (chevron ?? (onTap != null && trailing == null))
+                    NexioIcon(
+                      Directionality.of(context) == TextDirection.rtl
+                          ? NexioSymbol.chevronBackward
+                          : NexioSymbol.chevronForward,
+                      color: muted,
+                      size: 17,
+                    ),
+                ],
               ),
             ),
           ),
@@ -559,11 +563,12 @@ class NexioSearch extends StatelessWidget {
 }
 
 class NexioSection extends StatelessWidget {
-  const NexioSection(this.title, {super.key});
+  const NexioSection(this.title, {super.key, this.top = 22});
   final String title;
+  final double top;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 22, 12, 7),
+    padding: EdgeInsets.fromLTRB(12, top, 12, 7),
     child: Text(
       title,
       style: const TextStyle(
