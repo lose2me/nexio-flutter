@@ -20,6 +20,7 @@ part 'option_dropdown.dart';
 part 'number_picker.dart';
 part 'date_picker.dart';
 part 'range_grid.dart';
+part 'checkbox.dart';
 part 'top_bar_material.dart';
 
 const nexioBlue = Color(0xff3482ff);

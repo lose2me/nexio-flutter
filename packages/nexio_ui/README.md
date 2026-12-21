@@ -22,6 +22,8 @@ return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", on
 
 `NexioColorPalette(color: color, onChanged: select)` 支持点按、滑动选色和调节透明度。用 `colorLabel` 和 `opacityLabel` 设置读屏标签。
 
+`NexioCheckbox(value: selected, label: "单周", onTap: toggle)` 支持三态选择。传入 `null` 表示只选中一部分。
+
 弹窗的并排操作可用 `NexioButton("确定", flat: true, onPressed: save)`。
 
 仅覆盖课表应用使用的组件，不提供 Kotlin 库的全部 API。
