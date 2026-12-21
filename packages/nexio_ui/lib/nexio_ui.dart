@@ -2,7 +2,10 @@
 // Keep the same Material types on Flutter OH 3.44 and newer Flutter SDKs.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'icons.dart';
 export 'icons.dart';
+
+part 'navigation.dart';
 
 const nexioBlue = Color(0xff3482ff);
 const nexioMuted = Color(0xff8b9bb3);
@@ -190,7 +193,12 @@ class NexioTile extends StatelessWidget {
               constraints: BoxConstraints(
                 minHeight: subtitle == null ? height : height + 18,
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                16,
+                5,
+                leading == null ? 16 : 13,
+                5,
+              ),
               child: Row(
                 children: [
                   if (leading != null) ...[leading!, const SizedBox(width: 16)],
@@ -249,10 +257,12 @@ class NexioTile extends StatelessWidget {
                     trailing!,
                   ],
                   if (chevron ?? (onTap != null && trailing == null))
-                    Icon(
-                      Icons.arrow_forward_ios_rounded,
+                    NexioIcon(
+                      Directionality.of(context) == TextDirection.rtl
+                          ? NexioSymbol.chevronBackward
+                          : NexioSymbol.chevronForward,
                       color: muted,
-                      size: 16,
+                      size: 17,
                     ),
                 ],
               ),
@@ -362,10 +372,17 @@ class NexioSearch extends StatelessWidget {
       hintStyle: TextStyle(color: Theme.of(context).hintColor),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
       isDense: true,
-      prefixIcon: Icon(
-        Icons.search_rounded,
-        size: 23,
-        color: Theme.of(context).hintColor,
+      prefixIcon: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: 12, end: 8),
+          child: NexioIcon(
+            NexioSymbol.search,
+            size: 24,
+            color: Theme.of(context).hintColor,
+          ),
+        ),
       ),
       prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
       filled: true,
