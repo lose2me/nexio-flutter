@@ -11,6 +11,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'icons.dart';
 export 'icons.dart';
+export 'color_palette.dart';
 
 part 'navigation.dart';
 part 'morph_menu.dart';

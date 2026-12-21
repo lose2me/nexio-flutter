@@ -20,6 +20,8 @@ return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", on
 
 `NexioPress` 在触摸开始时显示按压反馈，滑动或取消会复位，点击和长按由 Flutter 手势系统判定。开启减少动态效果后保留操作并关闭缩放。
 
+`NexioColorPalette(color: color, onChanged: select)` 支持点按、滑动选色和调节透明度。用 `colorLabel` 和 `opacityLabel` 设置读屏标签。
+
 弹窗的并排操作可用 `NexioButton("确定", flat: true, onPressed: save)`。
 
 仅覆盖课表应用使用的组件，不提供 Kotlin 库的全部 API。
