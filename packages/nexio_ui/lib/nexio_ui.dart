@@ -6,7 +6,8 @@ import 'dart:math' as math;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/gestures.dart' show computeHitSlop, kPrimaryButton;
+import 'package:flutter/gestures.dart'
+    show computeHitSlop, kPrimaryButton, DragStartBehavior;
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'icons.dart';
@@ -14,6 +15,7 @@ export 'icons.dart';
 export 'color_palette.dart';
 
 part 'navigation.dart';
+part 'capsule_strip.dart';
 part 'morph_menu.dart';
 part 'morph_transition.dart';
 part 'option_dropdown.dart';
@@ -28,18 +30,21 @@ const nexioMuted = Color(0xff8b9bb3);
 
 ThemeData nexioTheme({
   Brightness brightness = Brightness.light,
-  Color accent = nexioBlue,
+  Color? accent,
   ColorScheme? colorScheme,
 }) {
   final dark = (colorScheme?.brightness ?? brightness) == Brightness.dark;
+  accent ??= dark ? const Color(0xff277af7) : nexioBlue;
   final background =
       colorScheme?.surfaceContainerLow ??
-      (dark ? const Color(0xff000000) : const Color(0xfff3f3f3));
+      (dark ? const Color(0xff000000) : const Color(0xfff4f4f4));
   final card =
-      colorScheme?.surface ?? (dark ? const Color(0xff1f1f1f) : Colors.white);
+      colorScheme?.surface ?? (dark ? const Color(0xff242424) : Colors.white);
   final ink =
-      colorScheme?.onSurface ??
-      (dark ? const Color(0xfff3f3f3) : const Color(0xff141414));
+      colorScheme?.onSurface ?? (dark ? const Color(0xfff2f2f2) : Colors.black);
+  final divider =
+      colorScheme?.outlineVariant.withValues(alpha: .5) ??
+      ink.withValues(alpha: dark ? .10 : .06);
   final scheme =
       colorScheme ??
       ColorScheme.fromSeed(seedColor: accent, brightness: brightness).copyWith(
@@ -47,18 +52,19 @@ ThemeData nexioTheme({
         onSurface: ink,
         primary: accent,
         onPrimary: Colors.white,
+        error: dark ? const Color(0xfff12522) : const Color(0xffe94634),
+        onSurfaceVariant: dark
+            ? const Color(0xff737373)
+            : const Color(0xff959595),
       );
   return ThemeData(
     colorScheme: scheme,
     scaffoldBackgroundColor: background,
     canvasColor: background,
     cardColor: card,
-    dividerColor:
-        colorScheme?.outlineVariant.withValues(alpha: .5) ??
-        (dark ? Colors.white10 : const Color(0xffeeeeee)),
-    hintColor:
-        colorScheme?.onSurfaceVariant ??
-        (dark ? const Color(0xff999999) : const Color(0xff929292)),
+    dividerColor: divider,
+    dividerTheme: DividerThemeData(color: divider),
+    hintColor: scheme.onSurfaceVariant,
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,
     appBarTheme: AppBarTheme(

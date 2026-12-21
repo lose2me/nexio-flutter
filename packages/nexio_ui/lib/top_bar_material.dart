@@ -31,7 +31,14 @@ class _TopBarScope extends InheritedWidget {
 
 class _TopBarState extends State<NexioTopBarMaterial>
     with SingleTickerProviderStateMixin {
-  late final progress = AnimationController(vsync: this);
+  late final AnimationController progress;
+
+  @override
+  void initState() {
+    super.initState();
+    progress = AnimationController(vsync: this);
+  }
+
   final positions = <Object, double>{};
   bool? visible;
   bool reduce = false;
@@ -40,8 +47,9 @@ class _TopBarState extends State<NexioTopBarMaterial>
   void didChangeDependencies() {
     super.didChangeDependencies();
     reduce = MediaQuery.disableAnimationsOf(context);
-    if (reduce && progress.isAnimating)
+    if (reduce && progress.isAnimating) {
       progress.value = visible == true ? 1 : 0;
+    }
   }
 
   @override

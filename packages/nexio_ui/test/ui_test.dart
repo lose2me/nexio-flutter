@@ -5,6 +5,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
+  test(
+    'default surface, error and divider colors match the two Nexio palettes',
+    () {
+      final light = nexioTheme(),
+          dark = nexioTheme(brightness: Brightness.dark);
+      expect(light.scaffoldBackgroundColor, const Color(0xfff4f4f4));
+      expect(light.colorScheme.error, const Color(0xffe94634));
+      expect(light.dividerTheme.color!.a, closeTo(.06, .001));
+      expect(dark.cardColor, const Color(0xff242424));
+      expect(dark.colorScheme.primary, const Color(0xff277af7));
+      expect(dark.colorScheme.error, const Color(0xfff12522));
+      expect(
+        nexioTheme(
+          brightness: Brightness.dark,
+          accent: Colors.teal,
+        ).colorScheme.primary,
+        Colors.teal,
+      );
+    },
+  );
   for (final direction in TextDirection.values) {
     testWidgets('a short value returns space to the subtitle $direction', (
       t,

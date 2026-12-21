@@ -24,6 +24,8 @@ return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", on
 
 `NexioCheckbox(value: selected, label: "单周", onTap: toggle)` 支持三态选择。传入 `null` 表示只选中一部分。
 
+`NexioSegmentedControl(options: labels, index: index, onSelected: select)` 支持点按、拖动和快甩。它和 `NexioBar` 共用选中块动效，支持双向文字和减少动态效果。
+
 弹窗的并排操作可用 `NexioButton("确定", flat: true, onPressed: save)`。
 
 仅覆盖课表应用使用的组件，不提供 Kotlin 库的全部 API。

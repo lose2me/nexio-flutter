@@ -14,6 +14,19 @@ void main() {
     addTearDown(right.dispose);
   });
 
+  testWidgets('an empty viewport can unmount before the first scroll report', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(),
+        child: NexioTopBarMaterial(child: SizedBox.shrink()),
+      ),
+    );
+    await t.pumpWidget(const SizedBox.shrink());
+    expect(t.takeException(), isNull);
+  });
+
   Widget page({
     bool active = false,
     bool both = false,
