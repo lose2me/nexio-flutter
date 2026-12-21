@@ -96,7 +96,8 @@ class _GlassState extends State<SoftGlass> {
     final blur = widget.blur;
     final lens = shader;
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    ui.ImageFilter filter = ui.ImageFilter.blur(
+    ui.ImageFilter? optics;
+    final backdrop = ui.ImageFilter.blur(
       sigmaX: blur,
       sigmaY: blur,
       tileMode: TileMode.clamp,
@@ -112,10 +113,11 @@ class _GlassState extends State<SoftGlass> {
         ..setFloat(5, focus?.dx ?? .5)
         ..setFloat(6, focus?.dy ?? .5)
         ..setFloat(7, focus == null ? 0 : 1);
-      final optical = ui.ImageFilter.shader(lens);
-      filter = blur == 0
-          ? optical
-          : ui.ImageFilter.compose(outer: optical, inner: filter);
+      // A composed runtime filter can sample the whole backing texture
+      // on GLES. The blur pass supplies surface-local coordinates, even
+      // when its sigma is zero. Keep both layer slots stable as the shader
+      // loads so text fields and gesture recognizers keep their state.
+      optics = ui.ImageFilter.shader(lens);
     }
     return Listener(
       onPointerDown: (e) => update(e.localPosition),
@@ -140,36 +142,43 @@ class _GlassState extends State<SoftGlass> {
           borderRadius: borderRadius,
           child: BackdropFilter(
             enabled: !solid,
-            filter: filter,
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                shape: shape.copyWith(
-                  side: BorderSide(
-                    width: .8,
-                    color: Colors.white.withValues(
-                      alpha: solid
-                          ? 0
-                          : dark
-                          ? .13
-                          : .55,
+            filter: backdrop,
+            child: BackdropFilter(
+              filter: optics ?? backdrop,
+              enabled: optics != null,
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  shape: shape.copyWith(
+                    side: BorderSide(
+                      width: .8,
+                      color: Colors.white.withValues(
+                        alpha: solid
+                            ? 0
+                            : dark
+                            ? .13
+                            : .55,
+                      ),
                     ),
                   ),
+                  // ShapeDecoration accepts a color or a gradient. Blend the
+                  // highlight into the actual tint, including its alpha.
+                  color: focus == null ? baseColor : null,
+                  gradient: focus == null
+                      ? null
+                      : RadialGradient(
+                          center: Alignment(focus.dx * 2 - 1, focus.dy * 2 - 1),
+                          radius: 1.3,
+                          colors: [
+                            Color.alphaBlend(
+                              const Color(0x35FFFFFF),
+                              baseColor,
+                            ),
+                            baseColor,
+                          ],
+                        ),
                 ),
-                // ShapeDecoration accepts a color or a gradient. Blend the
-                // highlight into the actual tint, including its alpha.
-                color: focus == null ? baseColor : null,
-                gradient: focus == null
-                    ? null
-                    : RadialGradient(
-                        center: Alignment(focus.dx * 2 - 1, focus.dy * 2 - 1),
-                        radius: 1.3,
-                        colors: [
-                          Color.alphaBlend(const Color(0x35FFFFFF), baseColor),
-                          baseColor,
-                        ],
-                      ),
+                child: widget.child,
               ),
-              child: widget.child,
             ),
           ),
         ),

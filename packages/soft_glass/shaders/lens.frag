@@ -10,10 +10,8 @@ uniform float highlight;
 out vec4 fragColor;
 
 vec4 sampleAt(vec2 position) {
+    // This input is a clipped intermediate render pass, already oriented on GLES.
     vec2 uv = clamp(position / size, vec2(0.0), vec2(1.0));
-#ifdef IMPELLER_TARGET_OPENGLES
-    uv.y = 1.0 - uv.y;
-#endif
     return texture(backdrop, uv);
 }
 
@@ -30,7 +28,9 @@ void main() {
     float band = max(1.0, min(r * 0.72, 2.0 * depth + 3.0));
     float t = clamp(1.0 - dist / band, 0.0, 1.0);
     float refractScale = 1.0 - sqrt(max(0.0, 1.0 - t * t));
-    vec2 uv = p - normal * depth * refractScale;
+    // SoftGlass depth effect blends the edge normal with the centre ray.
+    vec2 ray = normal + local / max(length(local), 0.001);
+    vec2 uv = p - (ray / max(length(ray), 0.001)) * depth * refractScale;
     vec4 color = sampleAt(uv);
     if (blur > 0.0) {
         vec2 v = vec2(blur, 0.0);

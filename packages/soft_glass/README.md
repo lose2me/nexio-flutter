@@ -18,4 +18,6 @@ import 'package:soft_glass/soft_glass.dart';
 return const SoftGlass(radius: 28, blur: 14, refraction: 9, child: SizedBox(width: 180, height: 56));
 ```
 
+`GlassMaterial.frost` 仅模糊底层，`GlassMaterial.solid` 绘制实色。切换材质时输入框可保留草稿。
+
 仅覆盖课表应用使用的组件，不提供 Kotlin 库的全部 API。

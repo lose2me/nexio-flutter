@@ -18,6 +18,8 @@ import 'package:nexio_ui/nexio_ui.dart';
 return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", onTap: () {})]);
 ```
 
+弹窗的并排操作可用 `NexioButton("确定", flat: true, onPressed: save)`。
+
 仅覆盖课表应用使用的组件，不提供 Kotlin 库的全部 API。
 
 图标用法 `const NexioIcon(NexioSymbol.months, size: 24)`。选取自 NexioUI 使用的 Miuix 矢量图标，保留源文件版权信息。

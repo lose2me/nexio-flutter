@@ -6,6 +6,40 @@ import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
   testWidgets(
+    'flat dialog actions remain the same height and block disabled taps',
+    (tester) async {
+      var count = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Row(
+              children: [
+                Expanded(
+                  child: NexioButton(
+                    'Cancel',
+                    flat: true,
+                    primary: false,
+                    onPressed: () => count++,
+                  ),
+                ),
+                const Expanded(
+                  child: NexioButton('Save', flat: true, onPressed: null),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      for (final text in ['Save', 'Cancel']) {
+        await tester.tap(find.text(text), warnIfMissed: false);
+        await tester.pumpAndSettle();
+      }
+      expect(count, 1);
+      expect(tester.getSize(find.byType(NexioButton).first).height, 50);
+      expect(tester.getSize(find.byType(NexioButton).last).height, 50);
+    },
+  );
+  testWidgets(
     'a scaffold footer is bounded by its text and does not cover the body',
     (tester) async {
       await tester.pumpWidget(

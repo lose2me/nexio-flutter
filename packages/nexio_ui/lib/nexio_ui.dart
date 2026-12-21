@@ -282,12 +282,16 @@ class NexioButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     this.primary = true,
+    this.flat = false,
     this.color,
     this.icon,
   });
   final String text;
   final VoidCallback? onPressed;
   final bool primary;
+
+  /// A compact continuous corner and flat fill, suitable for paired dialog actions.
+  final bool flat;
   final Color? color;
   final IconData? icon;
   @override
@@ -297,7 +301,7 @@ class NexioButton extends StatelessWidget {
         color ??
         (primary
             ? theme.colorScheme.primary
-            : theme.colorScheme.onSurface.withValues(alpha: .07));
+            : theme.colorScheme.onSurface.withValues(alpha: flat ? .06 : .07));
     final fg = primary ? Colors.white : theme.colorScheme.onSurface;
     return Semantics(
       enabled: onPressed != null,
@@ -306,19 +310,28 @@ class NexioButton extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 50),
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
-          decoration: BoxDecoration(
-            color: bg.withValues(alpha: primary ? .77 : bg.a),
-            borderRadius: BorderRadius.circular(40),
-            boxShadow: primary
-                ? [
-                    BoxShadow(
-                      color: bg.withValues(alpha: .25),
-                      offset: const Offset(0, 4),
-                      blurRadius: 15,
-                    ),
-                  ]
-                : null,
-          ),
+          decoration: flat
+              ? ShapeDecoration(
+                  color: bg.withValues(
+                    alpha: primary ? (onPressed == null ? .38 : .84) : bg.a,
+                  ),
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                )
+              : BoxDecoration(
+                  color: bg.withValues(alpha: primary ? .77 : bg.a),
+                  borderRadius: BorderRadius.circular(40),
+                  boxShadow: primary
+                      ? [
+                          BoxShadow(
+                            color: bg.withValues(alpha: .25),
+                            offset: const Offset(0, 4),
+                            blurRadius: 15,
+                          ),
+                        ]
+                      : null,
+                ),
           child: Align(
             heightFactor: 1,
             child: Row(
@@ -335,7 +348,7 @@ class NexioButton extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 17,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: flat ? FontWeight.w500 : FontWeight.w600,
                       color: fg.withValues(alpha: onPressed == null ? .38 : 1),
                     ),
                   ),

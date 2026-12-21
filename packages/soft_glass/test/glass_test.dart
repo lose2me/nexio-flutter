@@ -5,6 +5,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:soft_glass/soft_glass.dart';
 
 void main() {
+  testWidgets(
+    'switching filters preserves a draft and disables both passes for solid fill',
+    (tester) async {
+      Widget page(GlassMaterial material) => MaterialApp(
+        home: Scaffold(
+          body: SoftGlass(material: material, child: const TextField()),
+        ),
+      );
+      await tester.pumpWidget(page(GlassMaterial.soft));
+      await tester.enterText(find.byType(TextField), 'draft');
+      for (final mode in [
+        GlassMaterial.solid,
+        GlassMaterial.frost,
+        GlassMaterial.soft,
+      ]) {
+        await tester.pumpWidget(page(mode));
+        expect(find.text('draft'), findsOneWidget);
+        final layers = tester.widgetList<BackdropFilter>(
+          find.byType(BackdropFilter),
+        );
+        expect(
+          layers.where((layer) => layer.enabled).length,
+          mode == GlassMaterial.solid
+              ? 0
+              : mode == GlassMaterial.frost
+              ? 1
+              : inInclusiveRange(1, 2),
+        );
+      }
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
   for (final material in GlassMaterial.values) {
     testWidgets('surface forwards interaction: $material', (tester) async {
       var tapped = false;
@@ -36,7 +68,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(tapped, true);
       expect(
-        tester.widget<BackdropFilter>(find.byType(BackdropFilter)).enabled,
+        tester
+            .widget<BackdropFilter>(find.byType(BackdropFilter).first)
+            .enabled,
         material != GlassMaterial.solid,
       );
     });
