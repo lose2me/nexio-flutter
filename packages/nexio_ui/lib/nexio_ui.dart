@@ -29,6 +29,7 @@ part 'range_grid.dart';
 part 'checkbox.dart';
 part 'preference_focus.dart';
 part 'top_bar_material.dart';
+part 'collapsible_title.dart';
 
 const nexioBlue = Color(0xff3482ff);
 const nexioMuted = Color(0xff8b9bb3);
