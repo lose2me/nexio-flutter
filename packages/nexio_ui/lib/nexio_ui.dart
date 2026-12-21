@@ -359,28 +359,37 @@ class NexioTile extends StatelessWidget {
               constraints: BoxConstraints(
                 minHeight: subtitle == null ? height : height + 20,
               ),
-              padding: EdgeInsetsDirectional.fromSTEB(
-                16,
-                5,
-                leading == null ? 16 : 13,
-                5,
+              padding: EdgeInsetsDirectional.only(
+                start: 16,
+                end: leading == null ? 16 : 13,
               ),
               child: Row(
                 children: [
                   if (leading != null) ...[leading!, const SizedBox(width: 16)],
-                  Expanded(child: content),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: content,
+                    ),
+                  ),
                   if (trailing != null) ...[
                     const SizedBox(width: 6),
                     trailing!,
                   ],
-                  if (chevron ?? (onTap != null && trailing == null))
-                    NexioIcon(
-                      Directionality.of(context) == TextDirection.rtl
-                          ? NexioSymbol.chevronBackward
-                          : NexioSymbol.chevronForward,
-                      color: muted,
-                      size: 17,
+                  if (chevron ?? (onTap != null && trailing == null)) ...[
+                    const SizedBox(width: 7),
+                    Align(
+                      widthFactor: .625,
+                      heightFactor: 1,
+                      child: NexioIcon(
+                        Directionality.of(context) == TextDirection.rtl
+                            ? NexioSymbol.chevronBackward
+                            : NexioSymbol.chevronForward,
+                        color: muted,
+                        size: 16,
+                      ),
                     ),
+                  ],
                 ],
               ),
             ),

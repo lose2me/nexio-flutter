@@ -5,6 +5,35 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
+  testWidgets(
+    'wrapped preference summaries retain 16 dp of breathing room and a centered arrow',
+    (t) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 320,
+                child: NexioTile(
+                  'Rule',
+                  subtitle: 'First\nSecond\nThird',
+                  onTap: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final bounds = t.getRect(find.byType(NexioTile));
+      expect(t.getTopLeft(find.text('Rule')).dy - bounds.top, closeTo(16, .1));
+      expect(
+        bounds.bottom - t.getBottomLeft(find.textContaining('Third')).dy,
+        closeTo(16, .1),
+      );
+      expect(t.getCenter(find.byType(NexioIcon)).dx, closeTo(299, .1));
+    },
+  );
   test(
     'default surface, error and divider colors match the two Nexio palettes',
     () {
