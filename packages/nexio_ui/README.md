@@ -65,11 +65,13 @@ NexioMorphMenu(
 )
 ```
 
+`NexioMonthCalendar` 提供月历。`mode` 可选单日、连续区间和双日期，双日期保留角色顺序。将 `onChanged` 收到的两个日期写回 `first` 和 `second`，区间模式下第二个日期为空表示正在选择终点。
+
 日期使用 `NexioDateController(initialDate)` 和 `NexioDatePicker(controller: date)`。月份和闰年变化时会修正日期，确认时读取 `date.value`。每年重复的日期可隐藏年份，传入闰年作为基准。页面销毁时调用 `date.dispose()`。
 
 使用系统配色时，传入 `nexioTheme(colorScheme: colors)`。界面背景、卡片、文字和按钮会随配色一起变化。
 
-`NexioRangeGrid` 的编号从 1 开始。点按格子切换选中，长按后滑动可追加连续区间，滑回起点可撤回本次追加。单选时传入 `multiple: false`。
+`NexioRangeGrid` 的编号从 1 开始。点按格子切换选中，长按后滑动可追加连续区间，滑回起点可撤回本次追加。用 `fixedAnchor` 固定一端，`enabled` 限制可点选的格子。单选时传入 `multiple: false`。
 
 展开的平板侧栏可用 `NexioBar.itemBuilder` 横排图标和文字，保留拖动、键盘焦点和选中状态。
 

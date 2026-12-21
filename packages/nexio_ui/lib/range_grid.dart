@@ -11,15 +11,25 @@ class NexioRangeGrid extends StatefulWidget {
     required this.selection,
     required this.onChanged,
     this.multiple = true,
+    this.fixedAnchor,
+    this.enabled,
     this.haptics = true,
   }) : assert(count > 0),
-       assert(columns > 0);
+       assert(columns > 0),
+       assert(
+         fixedAnchor == null ||
+             multiple && fixedAnchor >= 1 && fixedAnchor <= count,
+       );
 
   final int count, columns;
   final String Function(int value) label;
   final Set<int> selection;
   final ValueChanged<Set<int>> onChanged;
   final bool multiple, haptics;
+
+  /// With a fixed anchor taps and drags move just the opposite end of a range.
+  final int? fixedAnchor;
+  final bool Function(int value)? enabled;
 
   @override
   State<NexioRangeGrid> createState() => _NexioRangeGridState();
@@ -35,12 +45,23 @@ class _NexioRangeGridState extends State<NexioRangeGrid> {
     super.didUpdateWidget(oldWidget);
     if (widget.count != oldWidget.count ||
         widget.columns != oldWidget.columns ||
-        widget.multiple != oldWidget.multiple) {
+        widget.multiple != oldWidget.multiple ||
+        widget.fixedAnchor != oldWidget.fixedAnchor) {
       anchor = null;
     }
   }
 
+  bool enabled(int index) => widget.enabled?.call(index) ?? true;
+
   void tap(int value) {
+    final fixed = widget.fixedAnchor;
+    if (fixed != null) {
+      widget.onChanged({
+        for (int i = math.min(fixed, value); i <= math.max(fixed, value); i++)
+          i,
+      });
+      return;
+    }
     if (!widget.multiple) {
       if (!widget.selection.contains(value)) widget.onChanged({value});
       return;
@@ -59,13 +80,14 @@ class _NexioRangeGridState extends State<NexioRangeGrid> {
     if (col < 0 || col >= widget.columns || row < 0 || index > widget.count) {
       return null;
     }
-    return index;
+    return enabled(index) ? index : null;
   }
 
   void begin(Offset position, double width) {
     anchor = last = cell(position, width);
     if (anchor == null) return;
     original = {...widget.selection};
+    if (widget.fixedAnchor != null) tap(anchor!);
     if (widget.haptics) HapticFeedback.mediumImpact();
   }
 
@@ -75,7 +97,10 @@ class _NexioRangeGridState extends State<NexioRangeGrid> {
     final end = cell(position, width);
     if (end == null || end == last) return;
     last = end;
-    if (widget.haptics && a != end) HapticFeedback.selectionClick();
+    if (widget.haptics && (a != end || widget.fixedAnchor != null)) {
+      HapticFeedback.selectionClick();
+    }
+    if (widget.fixedAnchor != null) return tap(end);
     widget.onChanged({
       ...original,
       if (a != end)
@@ -87,11 +112,13 @@ class _NexioRangeGridState extends State<NexioRangeGrid> {
     if (value > widget.count) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
     final active = widget.selection.contains(value);
+    final available = enabled(value);
     final dark = scheme.brightness == Brightness.dark;
     return Semantics(
       selected: active,
+      enabled: available,
       child: NexioPress(
-        onTap: () => tap(value),
+        onTap: available ? () => tap(value) : null,
         child: AnimatedContainer(
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
@@ -112,7 +139,7 @@ class _NexioRangeGridState extends State<NexioRangeGrid> {
                 fontSize: 14,
                 color: active
                     ? scheme.onPrimary
-                    : scheme.onSurface.withValues(alpha: .63),
+                    : scheme.onSurface.withValues(alpha: available ? .63 : .26),
               ),
             ),
           ),
@@ -155,8 +182,10 @@ class _NexioRangeGridState extends State<NexioRangeGrid> {
               slide(details.localPosition, box.maxWidth),
           onLongPressEnd: (_) => anchor = null,
           onLongPressCancel: () {
-            if (anchor != null && last != anchor)
+            if (anchor != null &&
+                (last != anchor || widget.fixedAnchor != null)) {
               widget.onChanged({...original});
+            }
             anchor = null;
           },
           child: grid,

@@ -24,6 +24,7 @@ part 'morph_transition.dart';
 part 'option_dropdown.dart';
 part 'number_picker.dart';
 part 'date_picker.dart';
+part 'month_calendar.dart';
 part 'range_grid.dart';
 part 'checkbox.dart';
 part 'preference_focus.dart';
