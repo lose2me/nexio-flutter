@@ -1,0 +1,392 @@
+// Adapted from NexioUI's grouped preferences, buttons and press feedback.
+import 'package:flutter/material.dart';
+
+const nexioBlue = Color(0xff3482ff);
+const nexioMuted = Color(0xff8b9bb3);
+
+ThemeData nexioTheme({
+  Brightness brightness = Brightness.light,
+  Color accent = nexioBlue,
+}) {
+  final dark = brightness == Brightness.dark;
+  final background = dark ? const Color(0xff000000) : const Color(0xfff3f3f3);
+  final card = dark ? const Color(0xff1f1f1f) : Colors.white;
+  final ink = dark ? const Color(0xfff3f3f3) : const Color(0xff141414);
+  final scheme = ColorScheme.fromSeed(
+    seedColor: accent,
+    brightness: brightness,
+  ).copyWith(surface: card, onSurface: ink, primary: accent);
+  return ThemeData(
+    colorScheme: scheme,
+    scaffoldBackgroundColor: background,
+    canvasColor: background,
+    cardColor: card,
+    dividerColor: dark ? Colors.white10 : const Color(0xffeeeeee),
+    hintColor: dark ? const Color(0xff999999) : const Color(0xff929292),
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: Colors.transparent,
+    appBarTheme: AppBarTheme(
+      backgroundColor: background,
+      foregroundColor: ink,
+      scrolledUnderElevation: 0,
+      centerTitle: true,
+      titleTextStyle: TextStyle(
+        fontSize: 19,
+        fontWeight: FontWeight.w600,
+        color: ink,
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: background,
+      showDragHandle: false,
+      shape: const RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: card,
+      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(32)),
+    ),
+    inputDecorationTheme: const InputDecorationTheme(border: InputBorder.none),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: accent,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(72, 48),
+      ),
+    ),
+  );
+}
+
+class NexioPress extends StatefulWidget {
+  const NexioPress({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.onLongPress,
+    this.label,
+    this.scale = .97,
+  });
+  final String? label;
+  final Widget child;
+  final VoidCallback? onTap, onLongPress;
+  final double scale;
+  @override
+  State<NexioPress> createState() => _PressState();
+}
+
+class _PressState extends State<NexioPress> {
+  bool pressed = false;
+  void update(bool value) {
+    if (mounted && pressed != value) setState(() => pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.onTap == null && widget.onLongPress == null) return widget.child;
+    return Semantics(
+      button: true,
+      label: widget.label,
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowFocusHighlight: update,
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              widget.onTap?.call();
+              return null;
+            },
+          ),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          onLongPress: widget.onLongPress,
+          onTapDown: (_) => update(true),
+          onTapCancel: () => update(false),
+          onTapUp: (_) => update(false),
+          child: AnimatedScale(
+            scale: pressed ? widget.scale : 1,
+            duration: Duration(milliseconds: pressed ? 110 : 290),
+            curve: pressed ? Curves.easeOut : Curves.easeOutBack,
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class NexioCard extends StatelessWidget {
+  const NexioCard({
+    super.key,
+    required this.children,
+    this.color,
+    this.radius = 22,
+    this.padding = EdgeInsets.zero,
+  });
+  final List<Widget> children;
+  final Color? color;
+  final double radius;
+  final EdgeInsetsGeometry padding;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: color ?? Theme.of(context).cardColor,
+    shape: RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(radius),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: children,
+      ),
+    ),
+  );
+}
+
+class NexioTile extends StatelessWidget {
+  const NexioTile(
+    this.title, {
+    super.key,
+    this.subtitle,
+    this.detail,
+    this.leading,
+    this.trailing,
+    this.onTap,
+    this.onLongPress,
+    this.chevron,
+    this.enabled = true,
+    this.destructive = false,
+    this.height = 56,
+  });
+  final String title;
+  final String? subtitle, detail;
+  final Widget? leading, trailing;
+  final VoidCallback? onTap, onLongPress;
+  final bool? chevron;
+  final bool enabled, destructive;
+  final double height;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.hintColor;
+    return Semantics(
+      enabled: enabled,
+      child: IgnorePointer(
+        ignoring: !enabled,
+        child: Opacity(
+          opacity: enabled ? 1 : .38,
+          child: NexioPress(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            scale: .984,
+            child: Container(
+              constraints: BoxConstraints(
+                minHeight: subtitle == null ? height : height + 16,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+              child: Row(
+                children: [
+                  if (leading != null) ...[leading!, const SizedBox(width: 16)],
+                  Expanded(
+                    flex: 3,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          style: TextStyle(
+                            color: destructive
+                                ? const Color(0xffff3838)
+                                : theme.colorScheme.onSurface,
+                            fontSize: 17,
+                            height: 1.32,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        if (subtitle != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              subtitle!,
+                              style: TextStyle(
+                                color: muted,
+                                fontSize: 14,
+                                height: 1.3,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (detail != null)
+                    Flexible(
+                      flex: 2,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.only(start: 6),
+                          child: Text(
+                            detail!,
+                            style: TextStyle(color: muted, fontSize: 15),
+                            textAlign: TextAlign.end,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (trailing != null) ...[
+                    const SizedBox(width: 6),
+                    trailing!,
+                  ],
+                  if (chevron ?? (onTap != null && trailing == null))
+                    Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      color: muted,
+                      size: 16,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class NexioButton extends StatelessWidget {
+  const NexioButton(
+    this.text, {
+    super.key,
+    required this.onPressed,
+    this.primary = true,
+    this.color,
+    this.icon,
+  });
+  final String text;
+  final VoidCallback? onPressed;
+  final bool primary;
+  final Color? color;
+  final IconData? icon;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bg =
+        color ??
+        (primary
+            ? theme.colorScheme.primary
+            : theme.colorScheme.onSurface.withValues(alpha: .07));
+    final fg = primary ? Colors.white : theme.colorScheme.onSurface;
+    return Semantics(
+      enabled: onPressed != null,
+      child: NexioPress(
+        onTap: onPressed,
+        child: Container(
+          alignment: Alignment.center,
+          constraints: const BoxConstraints(minHeight: 50),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
+          decoration: BoxDecoration(
+            color: bg.withValues(alpha: primary ? .77 : bg.a),
+            borderRadius: BorderRadius.circular(40),
+            boxShadow: primary
+                ? [
+                    BoxShadow(
+                      color: bg.withValues(alpha: .25),
+                      offset: const Offset(0, 4),
+                      blurRadius: 15,
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, color: fg, size: 20),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: fg.withValues(alpha: onPressed == null ? .38 : 1),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class NexioSearch extends StatelessWidget {
+  const NexioSearch({
+    super.key,
+    required this.hint,
+    this.controller,
+    this.onChanged,
+    this.focusNode,
+    this.onSubmitted,
+  });
+  final String hint;
+  final TextEditingController? controller;
+  final FocusNode? focusNode;
+  final ValueChanged<String>? onChanged, onSubmitted;
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: controller,
+    focusNode: focusNode,
+    onChanged: onChanged,
+    onSubmitted: onSubmitted,
+    textInputAction: TextInputAction.search,
+    decoration: InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: Theme.of(context).hintColor),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      isDense: true,
+      prefixIcon: Icon(
+        Icons.search_rounded,
+        size: 23,
+        color: Theme.of(context).hintColor,
+      ),
+      prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      filled: true,
+      fillColor: Theme.of(
+        context,
+      ).colorScheme.onSurface.withValues(alpha: .055),
+      border: OutlineInputBorder(
+        borderSide: BorderSide.none,
+        borderRadius: BorderRadius.circular(40),
+      ),
+    ),
+  );
+}
+
+class NexioSection extends StatelessWidget {
+  const NexioSection(this.title, {super.key});
+  final String title;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 22, 12, 7),
+    child: Text(
+      title,
+      style: const TextStyle(
+        color: nexioMuted,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
+}
