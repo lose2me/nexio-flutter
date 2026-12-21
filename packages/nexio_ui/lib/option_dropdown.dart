@@ -26,12 +26,51 @@ class NexioOptionDropdown<T extends Object> extends StatelessWidget {
   final Widget Function(BuildContext, double, Widget)? surfaceBuilder;
 
   @override
+  Widget build(BuildContext context) => NexioActionDropdown(
+    title: title,
+    subtitle: subtitle,
+    detail: options[value],
+    haptics: haptics,
+    width: width,
+    surfaceBuilder: surfaceBuilder,
+    items: [
+      if (onChanged != null)
+        for (final option in options.entries)
+          NexioMenuItem(option.value, () {
+            if (option.key != value) onChanged!(option.key);
+          }, selected: option.key == value),
+    ],
+  );
+}
+
+/// Menu of actions for a preference without a selected value. An empty list
+/// disables the trigger while keeping the row in place.
+class NexioActionDropdown extends StatelessWidget {
+  const NexioActionDropdown({
+    super.key,
+    required this.title,
+    required this.items,
+    this.subtitle,
+    this.detail,
+    this.haptics = true,
+    this.width = 200,
+    this.surfaceBuilder,
+  });
+
+  final String title;
+  final String? subtitle, detail;
+  final List<NexioMenuItem> items;
+  final bool haptics;
+  final double width;
+  final Widget Function(BuildContext, double, Widget)? surfaceBuilder;
+
+  @override
   Widget build(BuildContext context) {
-    final enabled = onChanged != null && options.isNotEmpty;
+    final enabled = items.isNotEmpty;
     final trigger = NexioTile(
       title,
       subtitle: subtitle,
-      detail: options[value],
+      detail: detail,
       detailFlex: 3,
       enabled: enabled,
       trailing: Icon(
@@ -52,12 +91,7 @@ class NexioOptionDropdown<T extends Object> extends StatelessWidget {
         end: 8,
       ),
       surfaceBuilder: surfaceBuilder,
-      items: [
-        for (final option in options.entries)
-          NexioMenuItem(option.value, () {
-            if (option.key != value) onChanged!(option.key);
-          }, selected: option.key == value),
-      ],
+      items: items,
       child: trigger,
     );
   }

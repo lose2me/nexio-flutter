@@ -5,6 +5,40 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
+  testWidgets(
+    'an action menu has no selected value, can repeat, and can be dismissed',
+    (t) async {
+      int count = 0;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: NexioActionDropdown(
+              title: 'Record',
+              subtitle: '14:25',
+              items: [
+                NexioMenuItem('Restore', () => count++),
+                NexioMenuItem('Delete', () => count--),
+              ],
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 3; i++) {
+        await t.tap(find.text('Record'));
+        await t.pumpAndSettle();
+        expect(find.text('Restore'), findsOneWidget);
+        if (i == 1) {
+          await t.tapAt(const Offset(80, 510));
+        } else {
+          await t.tap(find.text('Restore'));
+        }
+        await t.pumpAndSettle();
+        expect(find.text('Restore'), findsNothing);
+      }
+      expect(count, 2);
+    },
+  );
+
   const surface = ValueKey('dropdown');
   late List<int> picked;
   Future<void> show(

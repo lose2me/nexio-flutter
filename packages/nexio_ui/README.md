@@ -28,6 +28,10 @@ return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", on
 
 `NexioPageIndicator(labels: labels, position: page, onSelected: select)` 接收连续的翻页位置。选中胶囊会随手指在相邻页面间伸缩，支持点按跳转与双向文字。
 
+`NexioCardExpand(visible: expanded, builder: (context) => content)` 为条件显示的卡片内容提供高度弹簧、淡入淡出和渐变模糊。收起后释放子树，展开完成后关闭滤镜，支持中途反向和系统减少动态效果。
+
+`NexioActionDropdown(title: name, items: actions)` 用于恢复或导出等一次性操作。需要显示选中值时使用 `NexioOptionDropdown`。
+
 在设置页外包一层 `NexioPreferenceFocus(title: title, request: id, child: page)`，可滚动到指定标题的设置项并高亮两次。再次定位时递增 `id`。
 
 弹窗的并排操作可用 `NexioButton("确定", flat: true, onPressed: save)`。

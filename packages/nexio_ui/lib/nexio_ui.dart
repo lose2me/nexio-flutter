@@ -1,6 +1,7 @@
 // Adapted from NexioUI's grouped preferences, buttons and press feedback.
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 // Keep the same Material types on Flutter OH 3.44 and newer Flutter SDKs.
 // ignore: deprecated_member_use
@@ -15,6 +16,7 @@ export 'icons.dart';
 export 'color_palette.dart';
 
 part 'navigation.dart';
+part 'card_expand.dart';
 part 'page_indicator.dart';
 part 'capsule_strip.dart';
 part 'morph_menu.dart';
