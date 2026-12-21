@@ -283,15 +283,15 @@ class _MorphMenuState extends State<NexioMorphMenu>
               if (detail != null)
                 RotationTransition(
                   turns: Tween(begin: 0.0, end: .25).animate(layer),
-                  child: Icon(
-                    Icons.chevron_right_rounded,
-                    size: 21,
-                    color: theme.colorScheme.onSurfaceVariant,
+                  child: NexioIcon(
+                    NexioSymbol.chevronForward,
+                    size: 16,
+                    color: theme.colorScheme.onSurface.withValues(alpha: .6),
                   ),
                 )
               else if (selected == true)
-                Icon(
-                  Icons.check_rounded,
+                NexioIcon(
+                  NexioSymbol.ok,
                   color: theme.colorScheme.primary,
                   size: 20,
                 ),
@@ -320,7 +320,16 @@ class _MorphMenuState extends State<NexioMorphMenu>
               group.icon,
               detail: group.detail,
             ),
-          if (second) const Divider(height: 16, indent: 12, endIndent: 12),
+          if (second)
+            Divider(
+              height: 16,
+              thickness: .6,
+              indent: 12,
+              endIndent: 12,
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: .08),
+            ),
           for (var i = 0; i < items.length; i++)
             _row(
               context,
@@ -436,7 +445,9 @@ class _MorphMenuState extends State<NexioMorphMenu>
         collapsed: const Size.square(42),
         alignment: Alignment.center,
         child: Opacity(
-          opacity: opacity,
+          // The header is redrawn in the overlay. Fade the rear rows so a
+          // translucent second surface doesn't accidentally show both lists.
+          opacity: opacity * (1 - .88 * t.clamp(0.0, 1.0)),
           child: Transform.scale(scale: contentScale, child: main),
         ),
       ),

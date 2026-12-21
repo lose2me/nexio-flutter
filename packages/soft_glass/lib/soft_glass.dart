@@ -148,18 +148,7 @@ class _GlassState extends State<SoftGlass> {
               enabled: optics != null,
               child: DecoratedBox(
                 decoration: ShapeDecoration(
-                  shape: shape.copyWith(
-                    side: BorderSide(
-                      width: .8,
-                      color: Colors.white.withValues(
-                        alpha: solid
-                            ? 0
-                            : dark
-                            ? .13
-                            : .55,
-                      ),
-                    ),
-                  ),
+                  shape: shape,
                   // ShapeDecoration accepts a color or a gradient. Blend the
                   // highlight into the actual tint, including its alpha.
                   color: focus == null ? baseColor : null,
@@ -177,7 +166,16 @@ class _GlassState extends State<SoftGlass> {
                           ],
                         ),
                 ),
-                child: widget.child,
+                child: CustomPaint(
+                  foregroundPainter: solid
+                      ? null
+                      : _Rim(
+                          borderRadius,
+                          dark,
+                          widget.material == GlassMaterial.soft,
+                        ),
+                  child: widget.child,
+                ),
               ),
             ),
           ),
@@ -185,4 +183,42 @@ class _GlassState extends State<SoftGlass> {
       ),
     );
   }
+}
+
+/// Directional highlights on the two faces turned towards the light. Paint
+/// over the fill to keep the edge visible on both Skia and Impeller.
+class _Rim extends CustomPainter {
+  const _Rim(this.corners, this.dark, this.soft);
+  final BorderRadius corners;
+  final bool dark, soft;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.shortestSide < 4) return;
+    final rect = Offset.zero & size;
+    final base = dark ? .32 : .96;
+    final width = soft ? 1.55 : .8;
+    final light = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..shader = ui.Gradient.linear(
+        rect.topLeft,
+        rect.bottomRight,
+        [
+          for (final amount in const [1.0, .76, .14, .50, .92])
+            Colors.white.withValues(alpha: base * amount),
+        ],
+        const [0, .18, .5, .8, 1],
+      );
+    canvas.drawRSuperellipse(
+      corners.toRSuperellipse(rect).deflate(width / 2),
+      light,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Rim oldDelegate) =>
+      corners != oldDelegate.corners ||
+      dark != oldDelegate.dark ||
+      soft != oldDelegate.soft;
 }
