@@ -17,6 +17,7 @@ class NexioMorphTransition extends SingleChildRenderObjectWidget {
     this.index = 0,
     this.count = 1,
     this.preEased = false,
+    this.containColor,
   }) : assert(index >= 0 && index < count),
        assert(sourceRadius >= 0 && targetRadius >= 0);
 
@@ -26,6 +27,10 @@ class NexioMorphTransition extends SingleChildRenderObjectWidget {
   final double sourceRadius, targetRadius;
   final int index, count;
   final bool preEased;
+
+  /// If specified, keep the entire child visible and use this color for
+  /// the uncovered parts of the moving surface. Otherwise crop to fill.
+  final Color? containColor;
 
   @override
   RenderObject createRenderObject(BuildContext context) => _MorphBox(this);
@@ -149,7 +154,10 @@ class _MorphBox extends RenderProxyBox {
       1.0,
       local.height + (size.height - local.height) * (x < 0 ? x * .4 : x),
     );
-    final scale = math.max(width / size.width, height / size.height);
+    final fill = _config.containColor;
+    final scale = fill == null
+        ? math.max(width / size.width, height / size.height)
+        : math.min(width / size.width, height / size.height);
     final tx = center.dx * (1 - scale) + dx, ty = center.dy * (1 - scale) + dy;
     final matrix = Matrix4.diagonal3Values(scale, scale, 1)
       ..setTranslationRaw(tx, ty, 0);
@@ -168,6 +176,8 @@ class _MorphBox extends RenderProxyBox {
     _transform = matrix;
     _clip = clip;
     context.pushTransform(needsCompositing, offset, matrix, (c, o) {
+      if (fill != null)
+        c.canvas.drawRRect(clip.shift(o), Paint()..color = fill);
       c.pushClipRRect(needsCompositing, o, bounds, clip, super.paint);
     });
   }

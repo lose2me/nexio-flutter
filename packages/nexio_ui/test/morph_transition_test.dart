@@ -3,6 +3,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
+  testWidgets(
+    'contained content fits both dimensions when a tall tile opens into a wide card',
+    (t) async {
+      const key = ValueKey('content');
+      final a = AnimationController(vsync: t);
+      addTearDown(a.dispose);
+      await t.pumpWidget(
+        Center(
+          child: NexioMorphTransition(
+            animation: a,
+            anchor: const Rect.fromLTWH(100, 160, 80, 240),
+            containColor: const Color(0xff344556),
+            preEased: true,
+            child: const SizedBox(key: key, width: 320, height: 120),
+          ),
+        ),
+      );
+      final child = find.byKey(key);
+      for (final t0 in [0.0, .25, .5, .75, 1.0]) {
+        a.value = t0;
+        await t.pump();
+        final box = t.renderObject<RenderBox>(child);
+        final painted = Rect.fromPoints(
+          box.localToGlobal(Offset.zero),
+          box.localToGlobal(box.size.bottomRight(Offset.zero)),
+        );
+        expect(painted.width, lessThanOrEqualTo(80 + 240 * t0 + .01));
+        expect(painted.height, lessThanOrEqualTo(240 - 120 * t0 + .01));
+        expect(painted.width / painted.height, closeTo(320 / 120, .001));
+      }
+    },
+  );
   const card = ValueKey('card');
   const rect = Rect.fromLTWH(620, 48, 40, 80);
   Widget scene(
