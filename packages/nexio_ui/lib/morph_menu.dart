@@ -390,17 +390,19 @@ class _MorphMenuState extends State<NexioMorphMenu>
     );
     final inset = media.viewPadding;
     final keyboard = media.viewInsets;
-    final available = panel
-        .intersect(
-          Rect.fromLTRB(
-            math.max(inset.left, keyboard.left),
-            math.max(inset.top, keyboard.top),
-            screen.width - math.max(inset.right, keyboard.right),
-            screen.height - math.max(inset.bottom, keyboard.bottom),
-          ),
-        )
-        .deflate(8);
+    final safe = panel.intersect(
+      Rect.fromLTRB(
+        math.max(inset.left, keyboard.left),
+        math.max(inset.top, keyboard.top),
+        screen.width - math.max(inset.right, keyboard.right),
+        screen.height - math.max(inset.bottom, keyboard.bottom),
+      ),
+    );
+    final available = safe.deflate(8);
     final bounds = available.isEmpty ? panel : available;
+    // A toolbar can place a perfectly safe 42dp button 6dp from the
+    // screen edge. Only apply the 8dp gutter on the far side of the menu.
+    final triggerBounds = safe.isEmpty ? panel : safe;
     final maxWidth = bounds.width;
     final textSize = MediaQuery.textScalerOf(context).scale(16);
     final width = math.min(
@@ -411,8 +413,8 @@ class _MorphMenuState extends State<NexioMorphMenu>
       bounds.left,
       math.max(bounds.left, bounds.right - width),
     );
-    final top = anchor.top.clamp(bounds.top, bounds.bottom);
-    final bottom = anchor.bottom.clamp(bounds.top, bounds.bottom);
+    final top = anchor.top.clamp(triggerBounds.top, triggerBounds.bottom);
+    final bottom = anchor.bottom.clamp(triggerBounds.top, triggerBounds.bottom);
     final above = bottom - bounds.top;
     final below = bounds.bottom - top;
     // Allow short menus to open down at the bottom of a preference panel.

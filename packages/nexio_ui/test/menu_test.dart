@@ -13,6 +13,7 @@ void main() {
     WidgetTester tester, {
     bool reduce = false,
     double scale = 1,
+    EdgeInsets pad = const EdgeInsets.all(16),
     Alignment alignment = Alignment.topRight,
   }) async {
     controller = MenuController();
@@ -27,7 +28,7 @@ void main() {
               textScaler: TextScaler.linear(scale),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: pad,
               child: Align(
                 alignment: alignment,
                 child: NexioMorphMenu(
@@ -64,6 +65,29 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'the near edge stays attached to toolbar triggers inside the normal gutter',
+    (tester) async {
+      for (final align in [Alignment.topRight, Alignment.bottomRight]) {
+        await show(
+          tester,
+          pad: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          alignment: align,
+        );
+        final trigger = tester.getRect(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        final actual = tester.getRect(primary);
+        expect(
+          align == Alignment.topRight ? actual.topRight : actual.bottomRight,
+          align == Alignment.topRight ? trigger.topRight : trigger.bottomRight,
+        );
+        controller.close();
+        await tester.pumpAndSettle();
+      }
+    },
+  );
 
   testWidgets('springs grow from the anchor and preserve final text layout', (
     tester,
