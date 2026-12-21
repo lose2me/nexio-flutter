@@ -66,6 +66,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('discarding an unopened menu allocates no late ticker', (
+    tester,
+  ) async {
+    await show(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'the near edge stays attached to toolbar triggers inside the normal gutter',
     (tester) async {

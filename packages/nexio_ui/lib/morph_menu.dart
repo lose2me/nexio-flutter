@@ -59,9 +59,18 @@ class _MorphMenuState extends State<NexioMorphMenu>
     with TickerProviderStateMixin {
   final local = MenuController();
   MenuController get menu => widget.controller ?? local;
-  late final size = AnimationController.unbounded(vsync: this);
-  late final origin = AnimationController.unbounded(vsync: this);
-  late final layer = AnimationController.unbounded(vsync: this);
+  // Preference lists can discard an unopened menu. Never create a ticker
+  // during dispose, when the state's inherited TickerMode is unavailable.
+  final _drivers = <AnimationController>[];
+  AnimationController _driver() {
+    final controller = AnimationController.unbounded(vsync: this);
+    _drivers.add(controller);
+    return controller;
+  }
+
+  late final size = _driver();
+  late final origin = _driver();
+  late final layer = _driver();
   final rows = <(bool, int), GlobalKey>{};
   bool closing = false, expanded = false;
   bool get reduce => MediaQuery.disableAnimationsOf(context);
@@ -71,7 +80,7 @@ class _MorphMenuState extends State<NexioMorphMenu>
   @override
   void dispose() {
     hoverTimer?.cancel();
-    for (final driver in [size, origin, layer]) {
+    for (final driver in _drivers) {
       driver.dispose();
     }
     super.dispose();
