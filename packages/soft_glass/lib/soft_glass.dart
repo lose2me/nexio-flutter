@@ -106,15 +106,19 @@ class _GlassState extends State<SoftGlass> {
     final lens = shader;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     ui.ImageFilter? optics;
-    final backdrop = ui.ImageFilter.blur(
-      sigmaX: blur,
-      sigmaY: blur,
-      tileMode: TileMode.clamp,
-    );
-    if (!solid &&
+    final refract =
         widget.material == GlassMaterial.soft &&
         lens != null &&
-        widget.refraction > 0) {
+        widget.refraction > 0;
+    // A zero-sigma filter can be discarded by Impeller on GLES, leaving
+    // the lens with an empty texture. Use a subpixel pass only for lenses.
+    final samplingBlur = refract && blur < .05 ? .05 : blur;
+    final backdrop = ui.ImageFilter.blur(
+      sigmaX: samplingBlur,
+      sigmaY: samplingBlur,
+      tileMode: TileMode.clamp,
+    );
+    if (refract) {
       lens
         ..setFloat(2, widget.radius * dpr)
         ..setFloat(3, widget.refraction * dpr)
@@ -124,10 +128,8 @@ class _GlassState extends State<SoftGlass> {
         ..setFloat(7, focus == null ? 0 : 1)
         ..setFloat(8, widget.edgeThickness.clamp(.25, 3.0))
         ..setFloat(9, widget.rim ? 1 : 0);
-      // A composed runtime filter can sample the whole backing texture
-      // on GLES. The blur pass supplies surface-local coordinates, even
-      // when its sigma is zero. Keep both layer slots stable as the shader
-      // loads so text fields and gesture recognizers keep their state.
+      // Keep both layer slots stable while loading the shader so text
+      // fields and gesture recognizers retain their state.
       optics = ui.ImageFilter.shader(lens);
     }
     return Listener(

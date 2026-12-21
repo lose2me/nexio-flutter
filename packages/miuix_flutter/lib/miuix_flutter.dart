@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 part 'slider.dart';
+part 'progressive_blur.dart';
 
 const miuixBlue = Color(0xff3482ff);
 
@@ -122,82 +123,6 @@ class _SwitchState extends State<MiuixSwitch> {
       ),
     );
   }
-}
-
-/// A fading backdrop for sticky headers. Each clipped band samples its own
-/// part of the page, with sigma increasing toward the opaque edge.
-class ProgressiveBlur extends StatelessWidget {
-  const ProgressiveBlur({
-    super.key,
-    this.sigma = 16,
-    this.bands = 6,
-    this.tintOpacity = .86,
-    this.reverse = false,
-    this.color,
-    this.child,
-  }) : assert(bands > 0 && bands <= 32),
-       assert(tintOpacity >= 0 && tintOpacity <= 1),
-       assert(sigma >= 0);
-  final double sigma;
-  final double tintOpacity;
-  final int bands;
-  final bool reverse;
-  final Color? color;
-  final Widget? child;
-  @override
-  Widget build(BuildContext context) {
-    final c = color ?? Theme.of(context).scaffoldBackgroundColor;
-    return Stack(
-      fit: StackFit.passthrough,
-      children: [
-        Positioned.fill(
-          child: IgnorePointer(
-            child: Column(
-              children: [
-                for (int i = 0; i < bands; i++)
-                  Expanded(
-                    child: _BlurBand(
-                      sigma * (reverse ? (i + 1) / bands : 1 - i / bands),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        Positioned.fill(
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: reverse ? Alignment.bottomCenter : Alignment.topCenter,
-                  end: reverse ? Alignment.topCenter : Alignment.bottomCenter,
-                  colors: [
-                    c.withValues(alpha: tintOpacity),
-                    c.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        child ?? const SizedBox.expand(),
-      ],
-    );
-  }
-}
-
-class _BlurBand extends StatelessWidget {
-  const _BlurBand(this.sigma);
-  final double sigma;
-  @override
-  Widget build(BuildContext context) => sigma == 0
-      ? const SizedBox.expand()
-      : ClipRect(
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-            child: const SizedBox.expand(),
-          ),
-        );
 }
 
 class MiuixSegments<T> extends StatelessWidget {

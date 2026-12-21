@@ -6,6 +6,36 @@ import 'package:miuix_flutter/miuix_flutter.dart';
 
 void main() {
   testWidgets(
+    'gradient fallback retains its content and honors zero strength',
+    (tester) async {
+      final key = GlobalKey();
+      Future<void> pump(double sigma, bool reverse) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ProgressiveBlur(
+                style: ProgressiveBlurStyle.coui,
+                bands: 5,
+                reverse: reverse,
+                sigma: sigma,
+                child: Center(child: TextField(key: key)),
+              ),
+            ),
+          ),
+        );
+      }
+
+      await pump(6, false);
+      expect(find.byType(BackdropFilter), findsNWidgets(5));
+      await tester.enterText(find.byType(TextField), 'Course');
+      await pump(5, true);
+      expect(find.text('Course'), findsOneWidget);
+      await pump(0, false);
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(find.text('Course'), findsOneWidget);
+    },
+  );
+  testWidgets(
     'zero sigma skips all backdrop reads and preserves the chosen tint',
     (tester) async {
       await tester.pumpWidget(

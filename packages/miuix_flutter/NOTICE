@@ -1,1 +1,2 @@
 Flutter adaptation of Miuix (https://github.com/miuix-kotlin-multiplatform/miuix), Apache 2.0. Controls and blur effects rewritten in Dart, 2026.
+The optional smooth gradient is based on the behavior of NexioUI's CouiGradientBlur (https://github.com/HaoZai000/NexioUI). The Flutter shader and fallback are independent implementations.

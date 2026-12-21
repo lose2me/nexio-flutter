@@ -1,5 +1,5 @@
 name: miuix_flutter
-version: 0.3.0
+version: 0.4.0
 description: Flutter port of miuix_flutter controls and effects used by Nexio Schedule.
 repository: https://github.com/lose2me/nexio-flutter/tree/main/packages/miuix_flutter
 publish_to: none
@@ -12,3 +12,6 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+flutter:
+  shaders:
+    - shaders/gradient_blur.frag
