@@ -1,0 +1,205 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nexio_ui/nexio_ui.dart';
+
+void main() {
+  final button = find.byKey(const ValueKey('button'));
+  final primary = find.byKey(const ValueKey('surface'));
+  late MenuController controller;
+  late List<String> events;
+  Future<void> show(
+    WidgetTester tester, {
+    bool reduce = false,
+    double scale = 1,
+    Alignment alignment = Alignment.topRight,
+  }) async {
+    controller = MenuController();
+    events = [];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MediaQuery(
+            data: MediaQueryData(
+              size: const Size(800, 600),
+              disableAnimations: reduce,
+              textScaler: TextScaler.linear(scale),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Align(
+                alignment: alignment,
+                child: NexioMorphMenu(
+                  label: 'More',
+                  controller: controller,
+                  group: NexioMenuGroup("Change view", "Week", [
+                    NexioMenuItem(
+                      "Default",
+                      () => events.add("week"),
+                      selected: true,
+                    ),
+                    NexioMenuItem("Timeline", () => events.add("timeline")),
+                  ]),
+                  items: [
+                    NexioMenuItem("Courses", () => events.add("courses")),
+                    NexioMenuItem("Appearance", () => events.add("appearance")),
+                  ],
+                  surfaceBuilder: (context, radius, child) => ClipRRect(
+                    key: const ValueKey('surface'),
+                    borderRadius: BorderRadius.circular(radius),
+                    child: child,
+                  ),
+                  child: const SizedBox.square(
+                    key: ValueKey('button'),
+                    dimension: 42,
+                    child: Icon(Icons.more_vert),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('springs grow from the anchor and preserve final text layout', (
+    tester,
+  ) async {
+    await show(tester);
+    final trigger = tester.getRect(button);
+    await tester.tap(button);
+    await tester.pump();
+    expect(tester.getRect(primary), trigger);
+    await tester.pump(const Duration(milliseconds: 90));
+    expect(tester.getSize(primary).width, inExclusiveRange(42, 200));
+    final labelSize = tester.getSize(find.text('Change view'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopRight(primary), trigger.topRight);
+    expect(tester.getSize(primary).width, 200);
+    expect(tester.getSize(find.text('Change view')), labelSize);
+    await tester.tap(find.text("Change view"));
+    await tester.pumpAndSettle();
+    expect(primary, findsNWidgets(2));
+    expect(
+      tester.getTopRight(primary.last),
+      trigger.topRight + const Offset(0, 8),
+    );
+    await tester.tap(find.text("Timeline"));
+    await tester.pump();
+    expect(events, ["timeline"]);
+    await tester.pumpAndSettle();
+    expect(primary, findsNothing);
+    expect(controller.isOpen, isFalse);
+  });
+  testWidgets('back, escape and outside taps dismiss without selection', (
+    tester,
+  ) async {
+    await show(tester);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Change view'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(controller.isOpen, isTrue);
+    expect(primary, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(primary, findsNothing);
+    controller.open();
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(150, 150));
+    await tester.pumpAndSettle();
+    expect(controller.isOpen, isFalse);
+    expect(events, isEmpty);
+  });
+  testWidgets('short screens scroll and can expand above the trigger', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 220);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await show(tester, scale: 1.8, alignment: Alignment.bottomRight);
+    final trigger = tester.getRect(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(tester.getBottomRight(primary), trigger.bottomRight);
+    expect(tester.getTopLeft(primary).dy, greaterThanOrEqualTo(8));
+    await tester.ensureVisible(find.text('Appearance'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Appearance'));
+    await tester.pumpAndSettle();
+    expect(events, ['appearance']);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets(
+    'reduced motion opens in one frame and closes after a single action',
+    (tester) async {
+      await show(tester, reduce: true);
+      await tester.tap(button);
+      await tester.pump();
+      expect(tester.getSize(primary).width, 200);
+      await tester.tap(find.text("Courses"));
+      await tester.pump();
+      expect(events, ['courses']);
+      expect(primary, findsNothing);
+    },
+  );
+  testWidgets('dragging from the button chooses the row at release', (
+    tester,
+  ) async {
+    await show(tester);
+    final drag = await tester.startGesture(tester.getCenter(button));
+    await tester.pump(const Duration(milliseconds: 570));
+    await tester.pumpAndSettle();
+    await drag.moveTo(tester.getCenter(find.text("Appearance")));
+    await tester.pump();
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(events, ['appearance']);
+    expect(controller.isOpen, isFalse);
+  });
+
+  testWidgets('dragging can enter and select a second-level option', (
+    tester,
+  ) async {
+    await show(tester);
+    final drag = await tester.startGesture(tester.getCenter(button));
+    await tester.pump(const Duration(milliseconds: 550));
+    await tester.pumpAndSettle();
+    await drag.moveTo(tester.getCenter(find.text('Change view')));
+    await tester.pump(const Duration(milliseconds: 550));
+    await tester.pumpAndSettle();
+    await drag.moveTo(tester.getCenter(find.text("Timeline")));
+    await tester.pump();
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(events, ['timeline']);
+    expect(controller.isOpen, isFalse);
+  });
+
+  testWidgets('a new request interrupts closing and reuses the overlay', (
+    tester,
+  ) async {
+    await show(tester);
+    controller.open();
+    await tester.pumpAndSettle();
+    controller.close();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 65));
+    final w = tester.getSize(primary).width;
+    expect(w, inExclusiveRange(42, 200));
+    controller.open();
+    await tester.pump();
+    expect(tester.getSize(primary).width, closeTo(w, .01));
+    await tester.pumpAndSettle();
+    expect(primary, findsOneWidget);
+    expect(controller.isOpen, isTrue);
+    controller.close();
+    await tester.pumpAndSettle();
+    expect(primary, findsNothing);
+  });
+}

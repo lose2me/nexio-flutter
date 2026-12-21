@@ -1,0 +1,553 @@
+// Flutter adaptation of NexioUI's MorphDropdownMenu and DropdownSubmenuPanel.
+part of 'nexio_ui.dart';
+
+/// A row with an optional leading icon and selection indicator.
+class NexioMenuItem {
+  const NexioMenuItem(this.title, this.onTap, {this.icon, this.selected});
+  final String title;
+  final Widget? icon;
+  final bool? selected;
+  final VoidCallback onTap;
+}
+
+/// A heading which opens a second menu, anchored to the first row.
+class NexioMenuGroup {
+  const NexioMenuGroup(this.title, this.detail, this.choices, {this.icon});
+  final String title, detail;
+  final Widget? icon;
+  final List<NexioMenuItem> choices;
+}
+
+/// A panel expands out of [child]. Supply a [surfaceBuilder] to draw a glass
+/// or custom surface. Its child must be clipped to the specified radius.
+class NexioMorphMenu extends StatefulWidget {
+  const NexioMorphMenu({
+    super.key,
+    required this.label,
+    required this.child,
+    required this.items,
+    this.group,
+    this.controller,
+    this.surfaceBuilder,
+    this.haptics = true,
+    this.width = 200,
+  }) : assert(width >= 140);
+
+  final String label;
+  final Widget child;
+  final List<NexioMenuItem> items;
+  final NexioMenuGroup? group;
+  final MenuController? controller;
+  final Widget Function(BuildContext context, double radius, Widget child)?
+  surfaceBuilder;
+  final bool haptics;
+  final double width;
+
+  @override
+  State<NexioMorphMenu> createState() => _MorphMenuState();
+}
+
+class _MorphMenuState extends State<NexioMorphMenu>
+    with TickerProviderStateMixin {
+  final local = MenuController();
+  MenuController get menu => widget.controller ?? local;
+  late final size = AnimationController.unbounded(vsync: this);
+  late final origin = AnimationController.unbounded(vsync: this);
+  late final layer = AnimationController.unbounded(vsync: this);
+  final rows = <(bool, int), GlobalKey>{};
+  bool closing = false, expanded = false;
+  bool get reduce => MediaQuery.disableAnimationsOf(context);
+  (bool, int)? hover;
+  Timer? hoverTimer;
+
+  @override
+  void dispose() {
+    hoverTimer?.cancel();
+    for (final driver in [size, origin, layer]) {
+      driver.dispose();
+    }
+    super.dispose();
+  }
+
+  void _spring(
+    AnimationController animation,
+    double target,
+    double damping,
+    double stiffness, {
+    VoidCallback? done,
+  }) {
+    if (reduce || animation.value == target) {
+      animation.value = target;
+      done?.call();
+      return;
+    }
+    animation
+        .animateWith(
+          SpringSimulation(
+            SpringDescription.withDampingRatio(
+              mass: 1,
+              stiffness: stiffness,
+              ratio: damping,
+            ),
+            animation.value,
+            target,
+            animation.velocity,
+            snapToEnd: true,
+            tolerance: const Tolerance(distance: .0001, velocity: .002),
+          ),
+        )
+        .then((_) => done?.call());
+  }
+
+  void _show(Offset? position, VoidCallback show) {
+    if (menu.isOpen && !closing) return;
+    closing = false;
+    if (widget.haptics) HapticFeedback.selectionClick();
+    show();
+    _spring(origin, 1, .77, 420);
+    _spring(size, 1, .77, 220);
+  }
+
+  void _hide(VoidCallback hide) {
+    if (closing) return;
+    hoverTimer?.cancel();
+    closing = true;
+    expanded = false;
+    hover = null;
+    _spring(layer, 0, .95, 900);
+    _spring(origin, 0, .9, 620);
+    _spring(
+      size,
+      0,
+      .9,
+      620,
+      done: () {
+        if (mounted && closing) hide();
+      },
+    );
+  }
+
+  void _toggleLayer() {
+    if (closing) return;
+    if (widget.haptics) HapticFeedback.selectionClick();
+    setState(() {
+      expanded = !expanded;
+      hover = null;
+    });
+    _spring(layer, expanded ? 1 : 0, expanded ? .72 : .9, expanded ? 380 : 620);
+  }
+
+  void _back() {
+    if (expanded) {
+      _toggleLayer();
+    } else {
+      menu.close();
+    }
+  }
+
+  void _activate(int index) {
+    if (closing) return;
+    if (index < 0) return _toggleLayer();
+    final items = expanded ? widget.group?.choices : widget.items;
+    if (items == null || index >= items.length) return;
+    menu.close();
+    items[index].onTap();
+  }
+
+  void _drag(Offset point) {
+    if (closing || !menu.isOpen) return;
+    (bool, int)? hit;
+    for (final row in rows.entries) {
+      if (row.key.$1 != expanded) continue;
+      final box = row.value.currentContext?.findRenderObject();
+      if (box is RenderBox &&
+          box.hasSize &&
+          (Offset.zero & box.size).contains(box.globalToLocal(point))) {
+        hit = row.key;
+        break;
+      }
+    }
+    if (hover == hit) return;
+    if (hit != null && widget.haptics) HapticFeedback.selectionClick();
+    hoverTimer?.cancel();
+    if (!expanded && hit?.$2 == -1) {
+      hoverTimer = Timer(const Duration(milliseconds: 500), _toggleLayer);
+    }
+    setState(() => hover = hit);
+  }
+
+  void _finish() {
+    hoverTimer?.cancel();
+    final index = hover;
+    if (index != null && index.$1 == expanded) _activate(index.$2);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RawMenuAnchor(
+      controller: menu,
+      consumeOutsideTaps: true,
+      onOpenRequested: _show,
+      onCloseRequested: _hide,
+      overlayBuilder: _overlay,
+      builder: (context, controller, child) => PopScope(
+        canPop: !controller.isOpen,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped && controller.isOpen) _back();
+        },
+        child: GestureDetector(
+          onLongPressStart: (_) => controller.open(),
+          onLongPressMoveUpdate: (details) => _drag(details.globalPosition),
+          onLongPressCancel: () {
+            hoverTimer?.cancel();
+            if (hover != null) setState(() => hover = null);
+          },
+          onLongPressEnd: (_) => _finish(),
+          child: NexioPress(
+            label: widget.label,
+            onTap: controller.open,
+            child: AnimatedBuilder(
+              animation: size,
+              child: child,
+              builder: (_, trigger) => Opacity(
+                opacity: (1 - size.value * 2).clamp(0.0, 1.0),
+                child: trigger,
+              ),
+            ),
+          ),
+        ),
+      ),
+      child: widget.child,
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    bool second,
+    int index,
+    String title,
+    Widget? icon, {
+    bool? selected,
+    String? detail,
+  }) {
+    final theme = Theme.of(context);
+    final key = (second, index);
+    return Semantics(
+      selected: selected,
+      child: NexioPress(
+        key: rows.putIfAbsent(key, GlobalKey.new),
+        onTap: () => _activate(index),
+        child: Container(
+          constraints: BoxConstraints(minHeight: detail == null ? 44 : 64),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: ShapeDecoration(
+            color: hover == key
+                ? theme.colorScheme.onSurface.withValues(alpha: .085)
+                : Colors.transparent,
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(17),
+            ),
+          ),
+          child: Row(
+            children: [
+              if (icon != null) ...[icon, const SizedBox(width: 10)],
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 16,
+                        height: 1.3,
+                        color: theme.colorScheme.onSurface,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    if (detail != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          detail,
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.35,
+                            color: theme.hintColor,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (detail != null)
+                RotationTransition(
+                  turns: Tween(begin: 0.0, end: .25).animate(layer),
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    size: 21,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                )
+              else if (selected == true)
+                Icon(
+                  Icons.check_rounded,
+                  color: theme.colorScheme.primary,
+                  size: 20,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _entries(BuildContext context, bool second) {
+    final group = widget.group;
+    final items = second ? group!.choices : widget.items;
+    return SingleChildScrollView(
+      primary: false,
+      padding: const EdgeInsets.all(8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (group != null)
+            _row(
+              context,
+              second,
+              -1,
+              group.title,
+              group.icon,
+              detail: group.detail,
+            ),
+          if (second) const Divider(height: 16, indent: 12, endIndent: 12),
+          for (var i = 0; i < items.length; i++)
+            _row(
+              context,
+              second,
+              i,
+              items[i].title,
+              items[i].icon,
+              selected: items[i].selected,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _surface(BuildContext context, double radius, Widget child) =>
+      widget.surfaceBuilder?.call(context, radius, child) ??
+      Material(
+        elevation: 8,
+        color: Theme.of(context).cardColor,
+        shadowColor: Colors.black26,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(radius),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      );
+
+  Widget _overlay(BuildContext context, RawMenuOverlayInfo info) {
+    final screen = info.overlaySize;
+    final inset = MediaQuery.viewPaddingOf(context);
+    final maxWidth = math.max(0.0, screen.width - inset.horizontal - 16);
+    final textSize = MediaQuery.textScalerOf(context).scale(16);
+    final width = math.min(
+      maxWidth,
+      widget.width + math.max(0.0, textSize - 16) * 6,
+    );
+    final anchor = info.anchorRect;
+    final left = (anchor.right - width).clamp(
+      inset.left + 8.0,
+      math.max(inset.left + 8.0, screen.width - inset.right - width - 8),
+    );
+    final above = anchor.bottom - inset.top - 8;
+    final below = screen.height - anchor.top - inset.bottom - 8;
+    final upward = below < 250 && above > below;
+    final height = math.max(0.0, upward ? above : below);
+    final align = upward ? Alignment.bottomRight : Alignment.topRight;
+    final main = SizedBox(width: width, child: _entries(context, false));
+    final sub = widget.group == null
+        ? null
+        : SizedBox(width: width, child: _entries(context, true));
+    return TapRegion(
+      groupId: info.tapRegionGroupId,
+      child: Stack(
+        children: [
+          ModalBarrier(
+            dismissible: true,
+            onDismiss: menu.close,
+            semanticsLabel: MaterialLocalizations.of(
+              context,
+            ).modalBarrierDismissLabel,
+          ),
+          Positioned(
+            left: left.toDouble(),
+            top: upward ? null : anchor.top,
+            bottom: upward ? screen.height - anchor.bottom : null,
+            width: width,
+            height: height,
+            child: Align(
+              alignment: align,
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.escape): _back,
+                },
+                child: FocusScope(
+                  autofocus: true,
+                  child: AnimatedBuilder(
+                    animation: Listenable.merge([size, origin, layer]),
+                    builder: (context, _) {
+                      return _animatePanels(context, width, upward, main, sub);
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _animatePanels(
+    BuildContext context,
+    double width,
+    bool upward,
+    Widget main,
+    Widget? sub,
+  ) {
+    final align = upward ? Alignment.bottomRight : Alignment.topRight;
+    final alignment = upward ? Alignment.bottomCenter : Alignment.topCenter;
+    final direction = upward ? -1.0 : 1.0;
+    final f = size.value.clamp(0.0, 1.05);
+    final t = layer.value.clamp(0.0, 1.06);
+    final clamped = f.clamp(0.0, 1.0);
+    final scale = (42 / width.clamp(42, double.infinity));
+    final contentScale = scale + (1 - scale) * clamped;
+    final shift = .5 * origin.value * (1 - contentScale);
+    final opacity = ((f - .3) / .4).clamp(0.0, 1.0);
+    final panel = _surface(
+      context,
+      21 + 4 * clamped,
+      _MenuReveal(
+        progress: clamped,
+        collapsed: const Size.square(42),
+        alignment: Alignment.center,
+        child: Opacity(
+          opacity: opacity,
+          child: Transform.scale(scale: contentScale, child: main),
+        ),
+      ),
+    );
+    return Transform.scale(
+      scale: math.max(1, f),
+      alignment: align,
+      child: FractionalTranslation(
+        translation: Offset(-shift, direction * shift),
+        child: Stack(
+          alignment: align,
+          children: [
+            IgnorePointer(
+              ignoring: expanded || closing,
+              child: ExcludeFocus(
+                excluding: expanded,
+                child: ExcludeSemantics(
+                  excluding: expanded,
+                  child: Transform.scale(
+                    alignment: align,
+                    scale: 1 - .04 * t,
+                    child: panel,
+                  ),
+                ),
+              ),
+            ),
+            if (sub != null && t > 0)
+              Padding(
+                padding: EdgeInsets.only(
+                  top: upward ? 0 : 8 * t,
+                  bottom: upward ? 8 * t : 0,
+                ),
+                child: IgnorePointer(
+                  ignoring: !expanded || closing,
+                  child: Transform.scale(
+                    alignment: align,
+                    scale: clamped * math.max(1, t),
+                    child: Opacity(
+                      opacity: (t * 2).clamp(0.0, 1.0),
+                      child: _surface(
+                        context,
+                        25,
+                        _MenuReveal(
+                          progress: t.clamp(0.0, 1.0),
+                          collapsed: Size(width, 80),
+                          alignment: alignment,
+                          child: sub,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Measure the content at its final width. The animated surface clips it
+/// without reflowing text or changing scroll extents on every frame.
+class _MenuReveal extends SingleChildRenderObjectWidget {
+  const _MenuReveal({
+    required this.progress,
+    required this.collapsed,
+    required this.alignment,
+    required super.child,
+  });
+  final double progress;
+  final Size collapsed;
+  final Alignment alignment;
+
+  @override
+  _RevealBox createRenderObject(BuildContext context) =>
+      _RevealBox(progress, collapsed, alignment);
+
+  @override
+  void updateRenderObject(BuildContext context, _RevealBox renderObject) {
+    renderObject.update(progress, collapsed, alignment);
+  }
+}
+
+class _RevealBox extends RenderShiftedBox {
+  _RevealBox(this.progress, this.collapsed, this.alignment) : super(null);
+  double progress;
+  Size collapsed;
+  Alignment alignment;
+
+  void update(double next, Size nextSize, Alignment nextAlignment) {
+    if (progress == next && collapsed == nextSize && alignment == nextAlignment)
+      return;
+    progress = next;
+    collapsed = nextSize;
+    alignment = nextAlignment;
+    markNeedsLayout();
+  }
+
+  Size _measure(Size actual) => Size.lerp(collapsed, actual, progress)!;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.constrain(
+    _measure(child!.getDryLayout(constraints.loosen())),
+  );
+
+  @override
+  void performLayout() {
+    final box = child!..layout(constraints.loosen(), parentUsesSize: true);
+    size = constraints.constrain(_measure(box.size));
+    (box.parentData! as BoxParentData).offset = alignment.alongOffset(
+      Offset(size.width - box.size.width, size.height - box.size.height),
+    );
+  }
+}

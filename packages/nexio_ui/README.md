@@ -38,3 +38,13 @@ NexioBar(
 ```
 
 数字滚轮使用 `NexioPickerController(min: 0, max: 23, initial: 8, wrap: true)` 和 `NexioNumberPicker(controller: hour, label: '小时')`。确认时读取 `hour.value` 即可获取滚动中最靠近中心的值。页面销毁时调用 `hour.dispose()`。
+
+`NexioMorphMenu` 从触发按钮展开，支持点击、长按拖选和逐层返回。通过 `group` 提供第二层选项，通过 `surfaceBuilder` 自定义玻璃或纯色背景。
+
+```dart
+NexioMorphMenu(
+  label: '更多',
+  items: [NexioMenuItem('管理', openManager)],
+  child: const SizedBox.square(dimension: 42, child: Icon(Icons.more_vert)),
+)
+```
