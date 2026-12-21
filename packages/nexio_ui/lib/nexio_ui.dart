@@ -15,6 +15,7 @@ export 'icons.dart';
 export 'color_palette.dart';
 
 part 'navigation.dart';
+part 'page_indicator.dart';
 part 'capsule_strip.dart';
 part 'morph_menu.dart';
 part 'morph_transition.dart';
