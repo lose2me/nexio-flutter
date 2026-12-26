@@ -20,7 +20,7 @@ return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", on
 
 `NexioPress` 在触摸开始时显示按压反馈，滑动或取消会复位，点击和长按由 Flutter 手势系统判定。开启减少动态效果后保留操作并关闭缩放。
 
-`NexioShortcutBar(items: [NexioShortcut(NexioSymbol.paste, "粘贴", paste)])` 支持横向滑选。松手执行当前项，移出或取消时不执行。用 `NexioShortcutBar.widthFor(n)` 计算浮层宽度。
+`NexioShortcutBar(items: [NexioShortcut(NexioSymbol.paste, "粘贴", paste)])` 支持横向滑选。松手执行当前项，移出或取消时不执行。用 `NexioShortcutBar.widthFor(n)` 计算浮层宽度。设 `showLabels: true` 可显示带文字的编辑栏。回调传 `null` 会禁用该项，`surfaceBuilder` 可包裹跟随滑动的玻璃背景。
 
 `NexioColorPalette(color: color, onChanged: select)` 支持点按、滑动选色和调节透明度。用 `colorLabel` 和 `opacityLabel` 设置读屏标签。
 
@@ -46,7 +46,7 @@ return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", on
 
 仅覆盖课表应用使用的组件，不提供 Kotlin 库的全部 API。
 
-图标用法 `const NexioIcon(NexioSymbol.months, size: 24)`。选取自 NexioUI 使用的 Miuix 矢量图标，保留源文件版权信息。
+图标用法 `const NexioIcon(NexioSymbol.months, size: 24)`。图形来自 NexioUI 使用的 Miuix 矢量图标，包含文件夹、课表编辑和分栏控件。`lib/icon_paths.dart` 保存 24 × 24 的 SVG 路径，首次绘制时解析，每个图标复用一份路径。
 
 底部导航和侧栏共用 `NexioBar`，支持点击和拖动。将 `direction` 设为 `Axis.vertical` 即可用于侧栏，也可传入以页为单位的 `position` 与页面动画同步。
 

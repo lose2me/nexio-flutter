@@ -220,6 +220,35 @@ void main() {
       expect(find.text('body').hitTestable(), findsOneWidget);
     },
   );
+  testWidgets(
+    'folder outlines keep their hole and share the same 24 unit bounds',
+    (t) async {
+      const middle = Offset(12, 14);
+      const outside = Offset(0, 0);
+      for (final full in [false, true, false]) {
+        final icon = full ? NexioSymbol.folderFill : NexioSymbol.folder;
+        const color = Color(0xff753ea0);
+        await t.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: NexioIcon(icon, size: 24, color: color, label: icon.name),
+            ),
+          ),
+        );
+        expect(find.bySemanticsLabel(icon.name), findsOneWidget);
+        expect(t.getSize(find.byType(NexioIcon)), const Size.square(24));
+        expect(
+          find.byType(CustomPaint),
+          paints..path(
+            color: color,
+            includes: [if (full) middle],
+            excludes: [outside, if (!full) middle],
+          ),
+        );
+      }
+    },
+  );
   testWidgets('all native vector glyphs paint at both sizes', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

@@ -204,6 +204,8 @@ class NexioTile extends StatelessWidget {
     this.enabled = true,
     this.destructive = false,
     this.height = 56,
+    this.leadingGap = 16,
+    this.verticalPadding = 16,
     this.detailFlex = 2,
   }) : assert(detailFlex > 0);
   final String title;
@@ -213,7 +215,7 @@ class NexioTile extends StatelessWidget {
   final VoidCallback? onTap, onLongPress;
   final bool? chevron;
   final bool enabled, destructive;
-  final double height;
+  final double height, leadingGap, verticalPadding;
 
   /// Maximum share for the detail, relative to three shares for the title.
   final int detailFlex;
@@ -301,10 +303,13 @@ class NexioTile extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  if (leading != null) ...[leading!, const SizedBox(width: 16)],
+                  if (leading != null) ...[
+                    leading!,
+                    SizedBox(width: leadingGap),
+                  ],
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      padding: EdgeInsets.symmetric(vertical: verticalPadding),
                       child: content,
                     ),
                   ),
