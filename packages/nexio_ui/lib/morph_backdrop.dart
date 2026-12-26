@@ -59,8 +59,20 @@ class NexioMorphBackdrop extends SnapshotPainter {
   }
 
   void _sync() {
-    _snapshots.allowSnapshotting =
-        _motion!.status.isAnimating && !(_gesture?.value ?? false);
+    final motion = _motion!;
+    if (!motion.status.isAnimating || (_gesture?.value ?? false)) {
+      _snapshots.allowSnapshotting = false;
+    } else if (!_snapshots.allowSnapshotting) {
+      // Let the new route lay out first. At the end points the background
+      // is unchanged or the foreground is still completely opaque.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_motion == motion &&
+            motion.status.isAnimating &&
+            !(_gesture?.value ?? false)) {
+          _snapshots.allowSnapshotting = true;
+        }
+      });
+    }
   }
 
   void _disconnect() {

@@ -59,6 +59,7 @@ void main() {
       expect(cached(), isFalse);
       motion.forward();
       backdrop.follow(motion, gesture: gesture);
+      expect(cached(), isFalse);
       await t.pump();
       await t.pump(const Duration(milliseconds: 28));
       expect(cached(), isTrue);
