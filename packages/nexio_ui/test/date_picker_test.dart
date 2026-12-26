@@ -83,4 +83,22 @@ void main() {
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
   });
+  testWidgets('optional wraparound years still clamp a leap day', (t) async {
+    final date = NexioDateController(
+      DateTime(2028, 2, 29),
+      firstYear: 2027,
+      lastYear: 2028,
+      wrapYear: true,
+    );
+    addTearDown(date.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: NexioDatePicker(controller: date)),
+      ),
+    );
+    await t.pumpAndSettle();
+    date.year.jumpToItem(2);
+    await t.pumpAndSettle();
+    expect(date.value, DateTime(2027, 2, 28));
+  });
 }

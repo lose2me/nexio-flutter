@@ -154,4 +154,34 @@ void main() {
       expect(range, {6, 7});
     },
   );
+  testWidgets(
+    'a headerless calendar follows the supplied month and leap year',
+    (t) async {
+      DateTime? picked;
+      Future<void> calendar(int year) async {
+        await t.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: NexioMonthCalendar(
+                first: DateTime(year, 2, 17),
+                padding: EdgeInsets.zero,
+                showHeader: false,
+                monthLabel: (month) => 'Header',
+                onChanged: (a, b) => picked = a,
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+      }
+
+      await calendar(2027);
+      expect(find.text('Header'), findsNothing);
+      expect(find.text('29'), findsNothing);
+      await calendar(2028);
+      await t.tap(find.text('29'));
+      await t.pumpAndSettle();
+      expect(picked, DateTime(2028, 2, 29));
+    },
+  );
 }

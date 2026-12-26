@@ -15,6 +15,8 @@ class NexioMonthCalendar extends StatefulWidget {
     this.firstYear = 1900,
     this.lastYear = 2200,
     this.editSecond = false,
+    this.showHeader = true,
+    this.padding = const EdgeInsets.all(12),
     this.monthLabel,
     this.dateLabel,
     this.weekdayLabel,
@@ -27,7 +29,8 @@ class NexioMonthCalendar extends StatefulWidget {
   final NexioDateMode mode;
   final void Function(DateTime first, DateTime? second) onChanged;
   final int firstYear, lastYear;
-  final bool editSecond;
+  final bool editSecond, showHeader;
+  final EdgeInsetsGeometry padding;
   final String Function(DateTime date)? monthLabel, dateLabel;
   final String Function(int weekday)? weekdayLabel;
   final String separator;
@@ -132,35 +135,40 @@ class _MonthState extends State<NexioMonthCalendar> {
     final l = MaterialLocalizations.of(context);
     final label = widget.dateLabel ?? l.formatShortMonthDay;
     const duration = Duration(milliseconds: 240);
+    final visible = widget.showHeader
+        ? month
+        : DateTime(widget.first.year, widget.first.month);
     final grid = _MonthGrid(
-      key: ValueKey(month),
-      month: month,
+      key: ValueKey(visible),
+      month: visible,
       calendar: widget,
       select: select,
     );
     return Padding(
-      padding: const EdgeInsets.all(12),
+      padding: widget.padding,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              nav(-1, l.previousMonthTooltip),
-              Expanded(
-                child: Text(
-                  (widget.monthLabel ?? l.formatMonthYear)(month),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+          if (widget.showHeader) ...[
+            Row(
+              children: [
+                nav(-1, l.previousMonthTooltip),
+                Expanded(
+                  child: Text(
+                    (widget.monthLabel ?? l.formatMonthYear)(month),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
-              nav(1, l.nextMonthTooltip),
-            ],
-          ),
-          const SizedBox(height: 6),
-          if (MediaQuery.disableAnimationsOf(context))
+                nav(1, l.nextMonthTooltip),
+              ],
+            ),
+            const SizedBox(height: 6),
+          ],
+          if (!widget.showHeader || MediaQuery.disableAnimationsOf(context))
             grid
           else
             ClipRect(

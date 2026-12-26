@@ -110,4 +110,49 @@ void main() {
     await t.pumpAndSettle();
     expect(c.value, 1);
   });
+  for (final rtl in [false, true]) {
+    testWidgets('horizontal row follows the drag and keyboard in RTL=$rtl', (
+      t,
+    ) async {
+      final c = NexioPickerController(min: 1, max: 12, initial: 12, wrap: true);
+      addTearDown(c.dispose);
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Directionality(
+              textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+              child: Center(
+                child: SizedBox(
+                  width: 300,
+                  child: NexioNumberPicker(
+                    controller: c,
+                    axis: Axis.horizontal,
+                    label: 'Months',
+                    itemHeight: 56,
+                    haptics: false,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final picker = find.byType(NexioNumberPicker);
+      expect(t.getSize(picker), const Size(300, 56));
+      await t.drag(picker, Offset(rtl ? 108 : -108, 0));
+      await t.pumpAndSettle();
+      expect(c.value, 1);
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.sendKeyEvent(
+        rtl ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft,
+      );
+      await t.pumpAndSettle();
+      expect(c.value, 12);
+      final node = t.getSemantics(find.bySemanticsLabel('Months'));
+      node.owner!.performAction(node.id, SemanticsAction.increase);
+      await t.pumpAndSettle();
+      expect(c.value, 1);
+    });
+  }
 }

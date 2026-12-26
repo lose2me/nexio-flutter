@@ -65,7 +65,7 @@ NexioBar(
 )
 ```
 
-数字滚轮使用 `NexioPickerController(min: 0, max: 23, initial: 8, wrap: true)` 和 `NexioNumberPicker(controller: hour, label: '小时')`。确认时读取 `hour.value` 即可获取滚动中最靠近中心的值。传入 `enabled: false` 可保留选中值并暂停滚动、键盘和无障碍调节。页面销毁时调用 `hour.dispose()`。
+数字滚轮使用 `NexioPickerController(min: 0, max: 23, initial: 8, wrap: true)` 和 `NexioNumberPicker(controller: hour, label: '小时')`。设置 `axis: Axis.horizontal` 可横向滚动，左右键与阅读方向一致。确认时读取 `hour.value` 即可获取滚动中最靠近中心的值。传入 `enabled: false` 可保留选中值并暂停滚动、键盘和无障碍调节。页面销毁时调用 `hour.dispose()`。
 
 `NexioMorphMenu` 从触发按钮展开，支持点击、长按拖选和逐层返回。通过 `group` 提供第二层选项，通过 `surfaceBuilder` 自定义玻璃或纯色背景。
 
@@ -77,11 +77,11 @@ NexioMorphMenu(
 )
 ```
 
-`NexioMonthCalendar` 提供月历。`mode` 可选单日、连续区间和双日期，双日期保留角色顺序。将 `onChanged` 收到的两个日期写回 `first` 和 `second`，区间模式下第二个日期为空表示正在选择终点。
+`NexioMonthCalendar` 提供月历。设置 `showHeader: false` 时跟随传入日期所在月，`padding` 可控制外边距。`mode` 可选单日、连续区间和双日期，双日期保留角色顺序。将 `onChanged` 收到的两个日期写回 `first` 和 `second`，区间模式下第二个日期为空表示正在选择终点。
 
 将折叠进度传给 `NexioCollapsibleTitle` 的 `collapsedFraction`，展开为 0，收起为 1。紧凑标题会按原版弹簧参数从下方淡入。
 
-日期使用 `NexioDateController(initialDate)` 和 `NexioDatePicker(controller: date)`。月份和闰年变化时会修正日期，确认时读取 `date.value`。每年重复的日期可隐藏年份，传入闰年作为基准。页面销毁时调用 `date.dispose()`。
+日期使用 `NexioDateController(initialDate)` 和 `NexioDatePicker(controller: date)`。年份默认有边界，控制器可传入 `wrapYear: true` 循环。月份和闰年变化时会修正日期，确认时读取 `date.value`。每年重复的日期可隐藏年份，传入闰年作为基准。页面销毁时调用 `date.dispose()`。
 
 使用系统配色时，传入 `nexioTheme(colorScheme: colors)`。界面背景、卡片、文字和按钮会随配色一起变化。
 

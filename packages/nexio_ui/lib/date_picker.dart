@@ -7,11 +7,13 @@ class NexioDateController extends ChangeNotifier {
     DateTime initial, {
     int firstYear = 1900,
     int lastYear = 2200,
+    bool wrapYear = false,
   }) : assert(firstYear <= lastYear),
        year = NexioPickerController(
          min: firstYear,
          max: lastYear,
          initial: initial.year,
+         wrap: wrapYear,
        ),
        month = NexioPickerController(
          min: 1,
@@ -54,7 +56,7 @@ class NexioDateController extends ChangeNotifier {
 
 enum NexioDateField { year, month, day }
 
-/// Months and days wrap. Year is bounded. [showYear] is false for annual
+/// Months and days wrap. Years wrap when requested by the controller. [showYear] is false for annual
 /// events, in which case the controller's initial year determines leap days.
 class NexioDatePicker extends StatelessWidget {
   const NexioDatePicker({

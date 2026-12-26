@@ -50,7 +50,8 @@ class NexioPickerController extends FixedExtentScrollController {
   }
 }
 
-/// A vertical, finite or looping number wheel with large centred text.
+/// A finite or looping number wheel. Horizontal wheels divide the available
+/// width into [visibleItems] cells while [itemHeight] sets the row height.
 class NexioNumberPicker extends StatefulWidget {
   const NexioNumberPicker({
     super.key,
@@ -61,6 +62,7 @@ class NexioNumberPicker extends StatefulWidget {
     this.textStyle,
     this.itemHeight = 60,
     this.visibleItems = 3,
+    this.axis = Axis.vertical,
     this.haptics = true,
     this.enabled = true,
   }) : assert(itemHeight > 0 && visibleItems > 0 && visibleItems % 2 == 1);
@@ -71,6 +73,7 @@ class NexioNumberPicker extends StatefulWidget {
   final TextStyle? textStyle;
   final double itemHeight;
   final int visibleItems;
+  final Axis axis;
   final bool haptics, enabled;
   @override
   State<NexioNumberPicker> createState() => _NumberPickerState();
@@ -95,10 +98,55 @@ class _NumberPickerState extends State<NexioNumberPicker> {
       if (widget.enabled) wheel._move(delta, reduce: reduce);
     }
 
+    final horizontal = widget.axis == Axis.horizontal;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final turn = horizontal ? (rtl ? 1 : -1) : 0;
+    Widget orient(int turns, Widget child) =>
+        turns == 0 ? child : RotatedBox(quarterTurns: turns, child: child);
+    Widget list(double extent) => orient(
+      turn,
+      ListWheelScrollView.useDelegate(
+        controller: wheel,
+        itemExtent: extent,
+        physics: widget.enabled
+            ? const FixedExtentScrollPhysics()
+            : const NeverScrollableScrollPhysics(),
+        diameterRatio: 4,
+        magnification: 1.135,
+        useMagnifier: true,
+        overAndUnderCenterOpacity: .20,
+        onSelectedItemChanged: (i) {
+          if (!widget.enabled) return;
+          if (widget.haptics) HapticFeedback.selectionClick();
+          setState(() {});
+          widget.onChanged?.call(wheel.at(i));
+        },
+        childDelegate: ListWheelChildBuilderDelegate(
+          childCount: wheel.wrap && wheel.length > 1 ? null : wheel.length,
+          builder: (context, index) => orient(
+            -turn,
+            Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(text(wheel.at(index)), style: font, maxLines: 1),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.arrowDown): () => move(1),
-        const SingleActivator(LogicalKeyboardKey.arrowUp): () => move(-1),
+        if (horizontal) ...{
+          const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+              move(rtl ? -1 : 1),
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+              move(rtl ? 1 : -1),
+        } else ...{
+          const SingleActivator(LogicalKeyboardKey.arrowDown): () => move(1),
+          const SingleActivator(LogicalKeyboardKey.arrowUp): () => move(-1),
+        },
       },
       child: FocusableActionDetector(
         enabled: widget.enabled,
@@ -115,7 +163,9 @@ class _NumberPickerState extends State<NexioNumberPicker> {
           child: Opacity(
             opacity: widget.enabled ? 1 : .26,
             child: SizedBox(
-              height: widget.itemHeight * widget.visibleItems,
+              height: horizontal
+                  ? widget.itemHeight
+                  : widget.itemHeight * widget.visibleItems,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
@@ -126,38 +176,19 @@ class _NumberPickerState extends State<NexioNumberPicker> {
                         )
                       : null,
                 ),
-                child: ListWheelScrollView.useDelegate(
-                  controller: wheel,
-                  itemExtent: widget.itemHeight,
-                  physics: widget.enabled
-                      ? const FixedExtentScrollPhysics()
-                      : const NeverScrollableScrollPhysics(),
-                  diameterRatio: 4,
-                  magnification: 1.135,
-                  useMagnifier: true,
-                  overAndUnderCenterOpacity: .20,
-                  onSelectedItemChanged: (i) {
-                    if (!widget.enabled) return;
-                    if (widget.haptics) HapticFeedback.selectionClick();
-                    setState(() {});
-                    widget.onChanged?.call(wheel.at(i));
-                  },
-                  childDelegate: ListWheelChildBuilderDelegate(
-                    childCount: wheel.wrap && wheel.length > 1
-                        ? null
-                        : wheel.length,
-                    builder: (context, index) => Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          text(wheel.at(index)),
-                          style: font,
-                          maxLines: 1,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                child: horizontal
+                    ? LayoutBuilder(
+                        builder: (context, box) {
+                          final width = box.hasBoundedWidth
+                              ? box.maxWidth
+                              : widget.itemHeight * widget.visibleItems;
+                          return SizedBox(
+                            width: width,
+                            child: list(width / widget.visibleItems),
+                          );
+                        },
+                      )
+                    : list(widget.itemHeight),
               ),
             ),
           ),
