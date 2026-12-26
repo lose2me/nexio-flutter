@@ -18,6 +18,8 @@ class NexioMorphTransition extends SingleChildRenderObjectWidget {
     this.count = 1,
     this.preEased = false,
     this.containColor,
+    this.capsule,
+    this.sourceImage,
   }) : assert(index >= 0 && index < count),
        assert(sourceRadius >= 0 && targetRadius >= 0);
 
@@ -32,6 +34,12 @@ class NexioMorphTransition extends SingleChildRenderObjectWidget {
   /// the uncovered parts of the moving surface. Otherwise crop to fill.
   final Color? containColor;
 
+  /// A round button that stretches into a sheet, keeping its capsule ends
+  /// through the first part of the motion. [sourceImage] belongs to the caller.
+  final Color? capsule;
+  final ui.Image? sourceImage;
+  static const closeDuration = Duration(milliseconds: 520);
+
   @override
   RenderObject createRenderObject(BuildContext context) => _MorphBox(this);
 
@@ -44,6 +52,8 @@ class NexioMorphTransition extends SingleChildRenderObjectWidget {
   }
 }
 
+double _opening(double t) => 1 - math.pow(1 - t, 4.5).toDouble();
+
 class _MorphBox extends RenderProxyBox {
   _MorphBox(this._config);
   NexioMorphTransition _config;
@@ -52,6 +62,7 @@ class _MorphBox extends RenderProxyBox {
   double _turn = 1;
 
   set config(NexioMorphTransition value) {
+    final wasComposited = alwaysNeedsCompositing;
     if (value.animation != _config.animation) {
       if (attached) _detachClock();
       _config = value;
@@ -60,8 +71,13 @@ class _MorphBox extends RenderProxyBox {
     } else {
       _config = value;
     }
+    if (wasComposited != alwaysNeedsCompositing)
+      markNeedsCompositingBitsUpdate();
     markNeedsPaint();
   }
+
+  @override
+  bool get alwaysNeedsCompositing => _config.capsule != null && child != null;
 
   void _attachClock() {
     final a = _config.animation;
@@ -112,12 +128,17 @@ class _MorphBox extends RenderProxyBox {
     final t = (reversing ? _turn : a.value).clamp(0.0, 1.0);
     final lag = .84 * _config.index / math.max(2, _config.count - 1);
     final part = t * (1 - lag * (1 - t));
-    final x = Curves.easeOutQuart.transform(part);
-    final y = Curves.easeOutQuint.transform((part * 570 / 510).clamp(0.0, 1.0));
+    final button = _config.capsule != null;
+    final x = button ? _opening(part) : Curves.easeOutQuart.transform(part);
+    final vertical = (part * 570 / 510).clamp(0.0, 1.0);
+    final y = button
+        ? 1.0 - math.pow(1 - vertical, 5).toDouble()
+        : Curves.easeOutQuint.transform(vertical);
     if (!reversing || _turn <= 0) return (x, y);
     final seconds = math.max(
       0.0,
-      (1 - a.value / _turn) * .61 - math.min(_config.index, 5) * .028,
+      (1 - a.value / _turn) * (button ? .52 * _turn : .61) -
+          math.min(_config.index, 5) * .028,
     );
     return (x * _shrink.x(seconds), y * _drop.x(seconds));
   }
@@ -150,31 +171,106 @@ class _MorphBox extends RenderProxyBox {
       1.0,
       local.width + (size.width - local.width) * (x < 0 ? x * .2 : x),
     );
+    final capsule = _config.capsule;
+    final h = capsule == null ? (x < 0 ? x * .4 : x) : math.max(0.0, x);
     final height = math.max(
       1.0,
-      local.height + (size.height - local.height) * (x < 0 ? x * .4 : x),
+      local.height + (size.height - local.height) * h,
     );
     final fill = _config.containColor;
-    final scale = fill == null
+    final scale = capsule != null
+        ? width / size.width
+        : fill == null
         ? math.max(width / size.width, height / size.height)
         : math.min(width / size.width, height / size.height);
-    final tx = center.dx * (1 - scale) + dx, ty = center.dy * (1 - scale) + dy;
+    final tx = center.dx * (1 - scale) + dx;
+    final ty =
+        center.dy + dy - (capsule == null ? center.dy * scale : height / 2);
     final matrix = Matrix4.diagonal3Values(scale, scale, 1)
       ..setTranslationRaw(tx, ty, 0);
     final bounds = Rect.fromCenter(
-      center: center,
+      center: capsule == null
+          ? center
+          : Offset(center.dx, height / (2 * scale)),
       width: width / scale,
       height: height / scale,
     );
-    final radius =
-        _config.sourceRadius +
-        (_config.targetRadius - _config.sourceRadius) * x.clamp(0.0, 1.0);
+    final closing =
+        _config.animation.status == AnimationStatus.reverse && _turn == 1;
+    final hold = closing ? .2 : .16;
+    final radius = capsule != null
+        ? math.min(width, height) *
+              .5 *
+              ((.7 - x) / (.7 - hold)).clamp(0.0, 1.0)
+        : _config.sourceRadius +
+              (_config.targetRadius - _config.sourceRadius) * x.clamp(0.0, 1.0);
     final clip = RRect.fromRectAndRadius(
       bounds,
       Radius.circular(radius / scale),
     );
     _transform = matrix;
     _clip = clip;
+    if (capsule != null) {
+      final opacity = ((x - (closing ? .2 : .1)) / .4).clamp(0.0, 1.0);
+      if (opacity < 1) {
+        final frame = Rect.fromLTWH(
+          offset.dx + tx,
+          offset.dy + ty,
+          width,
+          height,
+        );
+        final shape = RRect.fromRectAndRadius(frame, Radius.circular(radius));
+        final canvas = context.canvas;
+        canvas.drawRRect(
+          shape.inflate(2),
+          Paint()
+            ..color = Colors.black.withValues(alpha: .1 * (1 - opacity))
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
+        );
+        canvas.drawRRect(shape, Paint()..color = capsule);
+        final image = _config.sourceImage;
+        if (image != null) {
+          final src = Rect.fromLTWH(
+            0,
+            0,
+            image.width.toDouble(),
+            image.height.toDouble(),
+          );
+          canvas.save();
+          canvas.clipRRect(shape);
+          canvas.drawImageRect(
+            image,
+            src,
+            Rect.fromLTWH(
+              frame.left,
+              frame.top,
+              width,
+              width * image.height / image.width,
+            ),
+            Paint()..filterQuality = FilterQuality.low,
+          );
+          canvas.restore();
+        }
+        if (opacity == 0) return;
+        context.pushOpacity(
+          offset,
+          (255 * opacity).round(),
+          (c, o) => _paintPage(c, o, matrix, clip, fill),
+        );
+        return;
+      }
+    }
+    _paintPage(context, offset, matrix, clip, fill);
+  }
+
+  void _paintPage(
+    PaintingContext context,
+    Offset offset,
+    Matrix4 matrix,
+    RRect clip,
+    Color? fill,
+  ) {
+    final bounds = clip.outerRect;
     context.pushTransform(needsCompositing, offset, matrix, (c, o) {
       if (fill != null)
         c.canvas.drawRRect(clip.shift(o), Paint()..color = fill);

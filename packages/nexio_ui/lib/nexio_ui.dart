@@ -25,6 +25,7 @@ part 'capsule_strip.dart';
 part 'morph_menu.dart';
 part 'shortcut_bar.dart';
 part 'morph_transition.dart';
+part 'morph_backdrop.dart';
 part 'page_slide.dart';
 part 'option_dropdown.dart';
 part 'number_picker.dart';
