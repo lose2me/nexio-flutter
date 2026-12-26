@@ -11,6 +11,7 @@ class NexioOptionDropdown<T extends Object> extends StatelessWidget {
     required this.options,
     required this.onChanged,
     this.subtitle,
+    this.summaries,
     this.haptics = true,
     this.width = 200,
     this.maxHeight,
@@ -21,6 +22,9 @@ class NexioOptionDropdown<T extends Object> extends StatelessWidget {
   final String? subtitle;
   final T value;
   final Map<T, String> options;
+
+  /// Per-choice explanations, displayed only inside the open menu.
+  final Map<T, String>? summaries;
   final ValueChanged<T>? onChanged;
   final bool haptics;
   final double width;
@@ -39,9 +43,14 @@ class NexioOptionDropdown<T extends Object> extends StatelessWidget {
     items: [
       if (onChanged != null)
         for (final option in options.entries)
-          NexioMenuItem(option.value, () {
-            if (option.key != value) onChanged!(option.key);
-          }, selected: option.key == value),
+          NexioMenuItem(
+            option.value,
+            () {
+              if (option.key != value) onChanged!(option.key);
+            },
+            selected: option.key == value,
+            summary: summaries?[option.key],
+          ),
     ],
   );
 }

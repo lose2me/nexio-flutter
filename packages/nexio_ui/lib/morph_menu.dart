@@ -3,8 +3,15 @@ part of 'nexio_ui.dart';
 
 /// A row with an optional leading icon and selection indicator.
 class NexioMenuItem {
-  const NexioMenuItem(this.title, this.onTap, {this.icon, this.selected});
+  const NexioMenuItem(
+    this.title,
+    this.onTap, {
+    this.icon,
+    this.selected,
+    this.summary,
+  });
   final String title;
+  final String? summary;
   final Widget? icon;
   final bool? selected;
   final VoidCallback onTap;
@@ -337,7 +344,7 @@ class _MorphMenuState extends State<NexioMorphMenu>
                   ],
                 ),
               ),
-              if (detail != null)
+              if (index == -1)
                 RotationTransition(
                   turns: Tween(begin: 0.0, end: .25).animate(layer),
                   child: NexioIcon(
@@ -409,6 +416,7 @@ class _MorphMenuState extends State<NexioMorphMenu>
               items[i].title,
               items[i].icon,
               selected: items[i].selected,
+              detail: items[i].summary,
             ),
         ],
       ),
@@ -491,10 +499,17 @@ class _MorphMenuState extends State<NexioMorphMenu>
           ? 8 + 8 * rowHeight
           : double.infinity,
     );
+    int summaries(List<NexioMenuItem> items) =>
+        items.where((item) => item.summary != null).length;
+    final lines = math.max(
+      summaries(widget.items),
+      group == null ? 0 : summaries(group.choices),
+    );
     final contentHeight = math.min(
       limit,
       16 +
           rows * rowHeight +
+          lines * (media.textScaler.scale(14) * 1.35 + 2) +
           (group == null ? 0 : 80) +
           (widget.description == null ? 0 : 8 * textSize),
     );

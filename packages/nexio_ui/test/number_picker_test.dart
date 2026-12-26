@@ -1,3 +1,4 @@
+import 'dart:ui' show SemanticsAction;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ void main() {
     WidgetTester t,
     NexioPickerController controller, {
     ValueChanged<int>? onChanged,
+    bool enabled = true,
   }) async {
     await t.pumpWidget(
       MaterialApp(
@@ -20,6 +22,7 @@ void main() {
                 controller: controller,
                 label: 'Hour',
                 haptics: false,
+                enabled: enabled,
                 onChanged: onChanged,
               ),
             ),
@@ -31,6 +34,25 @@ void main() {
     addTearDown(controller.dispose);
   }
 
+  testWidgets(
+    'disabled wheels retain the value and reject drag, keys and semantics actions',
+    (t) async {
+      final c = NexioPickerController(max: 30, initial: 10, wrap: true);
+      final changes = <int>[];
+      await show(t, c, onChanged: changes.add, enabled: false);
+      final semantics = t
+          .getSemantics(find.bySemanticsLabel('Hour'))
+          .getSemanticsData();
+      expect(semantics.hasAction(SemanticsAction.increase), isFalse);
+      expect(semantics.hasAction(SemanticsAction.decrease), isFalse);
+      await t.drag(find.byType(ListWheelScrollView), const Offset(0, -105));
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.pumpAndSettle();
+      expect(c.value, 10);
+      expect(changes, isEmpty);
+    },
+  );
   testWidgets('wraps over both ends and jumps to a requested value', (t) async {
     final c = NexioPickerController(min: 5, max: 16, wrap: true);
     expect(c.value, 5);

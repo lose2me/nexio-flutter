@@ -62,6 +62,7 @@ class NexioNumberPicker extends StatefulWidget {
     this.itemHeight = 60,
     this.visibleItems = 3,
     this.haptics = true,
+    this.enabled = true,
   }) : assert(itemHeight > 0 && visibleItems > 0 && visibleItems % 2 == 1);
   final NexioPickerController controller;
   final String Function(int)? format;
@@ -70,7 +71,7 @@ class NexioNumberPicker extends StatefulWidget {
   final TextStyle? textStyle;
   final double itemHeight;
   final int visibleItems;
-  final bool haptics;
+  final bool haptics, enabled;
   @override
   State<NexioNumberPicker> createState() => _NumberPickerState();
 }
@@ -89,62 +90,70 @@ class _NumberPickerState extends State<NexioNumberPicker> {
           color: Theme.of(context).colorScheme.onSurface,
         );
     final reduce = MediaQuery.disableAnimationsOf(context);
-    void move(int delta) => wheel._move(delta, reduce: reduce);
+    bool canMove(int delta) => widget.enabled && wheel._canMove(delta);
+    void move(int delta) {
+      if (widget.enabled) wheel._move(delta, reduce: reduce);
+    }
+
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.arrowDown): () => move(1),
         const SingleActivator(LogicalKeyboardKey.arrowUp): () => move(-1),
       },
       child: FocusableActionDetector(
+        enabled: widget.enabled,
         onShowFocusHighlight: (value) => setState(() => focused = value),
         child: Semantics(
+          enabled: widget.enabled,
           label: widget.label,
           value: text(wheel.value),
-          increasedValue: wheel._canMove(1)
-              ? text(wheel.at(wheel.index + 1))
-              : null,
-          decreasedValue: wheel._canMove(-1)
-              ? text(wheel.at(wheel.index - 1))
-              : null,
-          onIncrease: wheel._canMove(1) ? () => move(1) : null,
-          onDecrease: wheel._canMove(-1) ? () => move(-1) : null,
+          increasedValue: canMove(1) ? text(wheel.at(wheel.index + 1)) : null,
+          decreasedValue: canMove(-1) ? text(wheel.at(wheel.index - 1)) : null,
+          onIncrease: canMove(1) ? () => move(1) : null,
+          onDecrease: canMove(-1) ? () => move(-1) : null,
           excludeSemantics: true,
-          child: SizedBox(
-            height: widget.itemHeight * widget.visibleItems,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                border: focused
-                    ? Border.all(
-                        width: 2,
-                        color: Theme.of(context).colorScheme.primary,
-                      )
-                    : null,
-              ),
-              child: ListWheelScrollView.useDelegate(
-                controller: wheel,
-                itemExtent: widget.itemHeight,
-                physics: const FixedExtentScrollPhysics(),
-                diameterRatio: 4,
-                magnification: 1.135,
-                useMagnifier: true,
-                overAndUnderCenterOpacity: .20,
-                onSelectedItemChanged: (i) {
-                  if (widget.haptics) HapticFeedback.selectionClick();
-                  setState(() {});
-                  widget.onChanged?.call(wheel.at(i));
-                },
-                childDelegate: ListWheelChildBuilderDelegate(
-                  childCount: wheel.wrap && wheel.length > 1
-                      ? null
-                      : wheel.length,
-                  builder: (context, index) => Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        text(wheel.at(index)),
-                        style: font,
-                        maxLines: 1,
+          child: Opacity(
+            opacity: widget.enabled ? 1 : .26,
+            child: SizedBox(
+              height: widget.itemHeight * widget.visibleItems,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: focused
+                      ? Border.all(
+                          width: 2,
+                          color: Theme.of(context).colorScheme.primary,
+                        )
+                      : null,
+                ),
+                child: ListWheelScrollView.useDelegate(
+                  controller: wheel,
+                  itemExtent: widget.itemHeight,
+                  physics: widget.enabled
+                      ? const FixedExtentScrollPhysics()
+                      : const NeverScrollableScrollPhysics(),
+                  diameterRatio: 4,
+                  magnification: 1.135,
+                  useMagnifier: true,
+                  overAndUnderCenterOpacity: .20,
+                  onSelectedItemChanged: (i) {
+                    if (!widget.enabled) return;
+                    if (widget.haptics) HapticFeedback.selectionClick();
+                    setState(() {});
+                    widget.onChanged?.call(wheel.at(i));
+                  },
+                  childDelegate: ListWheelChildBuilderDelegate(
+                    childCount: wheel.wrap && wheel.length > 1
+                        ? null
+                        : wheel.length,
+                    builder: (context, index) => Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          text(wheel.at(index)),
+                          style: font,
+                          maxLines: 1,
+                        ),
                       ),
                     ),
                   ),

@@ -63,7 +63,7 @@ NexioBar(
 )
 ```
 
-数字滚轮使用 `NexioPickerController(min: 0, max: 23, initial: 8, wrap: true)` 和 `NexioNumberPicker(controller: hour, label: '小时')`。确认时读取 `hour.value` 即可获取滚动中最靠近中心的值。页面销毁时调用 `hour.dispose()`。
+数字滚轮使用 `NexioPickerController(min: 0, max: 23, initial: 8, wrap: true)` 和 `NexioNumberPicker(controller: hour, label: '小时')`。确认时读取 `hour.value` 即可获取滚动中最靠近中心的值。传入 `enabled: false` 可保留选中值并暂停滚动、键盘和无障碍调节。页面销毁时调用 `hour.dispose()`。
 
 `NexioMorphMenu` 从触发按钮展开，支持点击、长按拖选和逐层返回。通过 `group` 提供第二层选项，通过 `surfaceBuilder` 自定义玻璃或纯色背景。
 
@@ -89,7 +89,7 @@ NexioMorphMenu(
 
 说明弹窗可将提示文字传给 `NexioMorphMenu` 的 `description`，把 `items` 设为空列表。
 
-设置页可用 `NexioOptionDropdown<int>(title: '视图', value: mode, options: const {0: '周', 1: '月'}, onChanged: changeView)`。点击整行或长按拖选，菜单会避开键盘和折叠屏铰链。长列表按八行高度滚动，可通过 `maxHeight` 进一步限制菜单高度。
+设置页可用 `NexioOptionDropdown<int>(title: '视图', value: mode, options: const {0: '周', 1: '月'}, onChanged: changeView)`。传入与 `options` 共用键的 `summaries` 可在各选项下显示说明。点击整行或长按拖选，菜单会避开键盘和折叠屏铰链。长列表按八行高度滚动，可通过 `maxHeight` 进一步限制菜单高度。
 
 将同一条 0 到 1 的动画传给上层的 `NexioPageSlide` 和下层的 `NexioPageSlide.behind`，即可同步滑动、压暗和视差。手势拖动时直接更新 `AnimationController.value`，松手后用 `NexioPageSlide.settle(controller, open: true)` 沿原曲线继续。传入 `open: false` 可平滑返回。
 

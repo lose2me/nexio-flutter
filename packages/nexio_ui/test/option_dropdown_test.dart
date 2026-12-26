@@ -5,6 +5,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
+  testWidgets(
+    'an option description selects its row and never acts as a submenu',
+    (t) async {
+      int? choice;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: NexioOptionDropdown<int>(
+              title: 'Level',
+              value: 1,
+              options: const {0: 'Silent', 1: 'Priority'},
+              summaries: const {0: 'No sound', 1: 'Priority contacts only'},
+              onChanged: (v) => choice = v,
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Priority contacts only'), findsNothing);
+      await t.tap(find.text('Level'));
+      await t.pumpAndSettle();
+      expect(find.text('Priority contacts only'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is NexioIcon && w.symbol == NexioSymbol.check,
+        ),
+        findsOneWidget,
+      );
+      await t.tap(find.text('No sound'));
+      await t.pumpAndSettle();
+      expect(choice, 0);
+      expect(find.text('No sound'), findsNothing);
+    },
+  );
   testWidgets('a preference highlights both the selected option and tick', (
     t,
   ) async {
