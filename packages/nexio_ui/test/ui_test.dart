@@ -179,6 +179,7 @@ void main() {
                     'Cancel',
                     flat: true,
                     primary: false,
+                    foregroundColor: Colors.blue,
                     onPressed: () => count++,
                   ),
                 ),
@@ -195,6 +196,10 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(count, 1);
+      expect(
+        tester.widget<Text>(find.text('Cancel')).style!.color,
+        Colors.blue.withValues(alpha: 1),
+      );
       expect(tester.getSize(find.byType(NexioButton).first).height, 50);
       expect(tester.getSize(find.byType(NexioButton).last).height, 50);
     },

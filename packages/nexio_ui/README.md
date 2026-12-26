@@ -20,6 +20,8 @@ return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", on
 
 `NexioPress` 在触摸开始时显示按压反馈，滑动或取消会复位，点击和长按由 Flutter 手势系统判定。开启减少动态效果后保留操作并关闭缩放。
 
+`NexioShortcutBar(items: [NexioShortcut(NexioSymbol.paste, "粘贴", paste)])` 支持横向滑选。松手执行当前项，移出或取消时不执行。用 `NexioShortcutBar.widthFor(n)` 计算浮层宽度。
+
 `NexioColorPalette(color: color, onChanged: select)` 支持点按、滑动选色和调节透明度。用 `colorLabel` 和 `opacityLabel` 设置读屏标签。
 
 `NexioCheckbox(value: selected, label: "单周", onTap: toggle)` 支持三态选择。传入 `null` 表示只选中一部分。如果整行已经负责点击与文字，可以把 `NexioCheckMark(value: selected)` 放在行尾。

@@ -23,6 +23,7 @@ part 'progress_bar.dart';
 part 'flow_background.dart';
 part 'capsule_strip.dart';
 part 'morph_menu.dart';
+part 'shortcut_bar.dart';
 part 'morph_transition.dart';
 part 'option_dropdown.dart';
 part 'number_picker.dart';
@@ -343,6 +344,7 @@ class NexioButton extends StatelessWidget {
     this.primary = true,
     this.flat = false,
     this.color,
+    this.foregroundColor,
     this.icon,
   });
   final String text;
@@ -351,7 +353,7 @@ class NexioButton extends StatelessWidget {
 
   /// A compact continuous corner and flat fill, suitable for paired dialog actions.
   final bool flat;
-  final Color? color;
+  final Color? color, foregroundColor;
   final IconData? icon;
   @override
   Widget build(BuildContext context) {
@@ -361,13 +363,15 @@ class NexioButton extends StatelessWidget {
         (primary
             ? theme.colorScheme.primary
             : theme.colorScheme.onSurface.withValues(alpha: flat ? .06 : .07));
-    final fg = !primary
-        ? theme.colorScheme.onSurface
-        : color == null
-        ? theme.colorScheme.onPrimary
-        : bg.computeLuminance() > .18
-        ? Colors.black
-        : Colors.white;
+    final fg =
+        foregroundColor ??
+        (!primary
+            ? theme.colorScheme.onSurface
+            : color == null
+            ? theme.colorScheme.onPrimary
+            : bg.computeLuminance() > .18
+            ? Colors.black
+            : Colors.white);
     return Semantics(
       enabled: onPressed != null,
       child: NexioPress(
