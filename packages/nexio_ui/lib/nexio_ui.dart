@@ -39,6 +39,7 @@ part 'preference_focus.dart';
 part 'top_bar_material.dart';
 part 'collapsible_title.dart';
 part 'theme.dart';
+part 'text_field.dart';
 
 Future<ui.FragmentProgram> _nexioProgram(String name) async {
   final asset = 'shaders/$name';
