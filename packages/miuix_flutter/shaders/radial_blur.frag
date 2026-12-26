@@ -6,6 +6,7 @@ uniform sampler2D source;
 uniform vec2 pass;
 uniform float sigma;
 uniform float reverseFade;
+uniform float fadeStart;
 out vec4 fragColor;
 
 vec4 readAt(vec2 p) {
@@ -53,7 +54,7 @@ void main() {
     vec2 p = FlutterFragCoord().xy;
     float y = clamp(p.y / size.y, 0.0, 1.0);
     float depth = mix(1.0 - y, y, reverseFade);
-    float radius = 2.0 * sigma * smoothstep(0.0, 1.0, depth);
+    float radius = 2.0 * sigma * smoothstep(0.0, 1.0 - fadeStart, depth);
     if (pass.x > 0.5) {
         fragColor = radius < 0.5 ? readAt(p) : disc(p, radius);
     } else {

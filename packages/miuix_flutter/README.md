@@ -25,3 +25,5 @@ return MiuixSwitch(value: enabled, onChanged: (v) => setState(() => enabled = v)
 课表顶栏用 `ProgressiveBlur(style: ProgressiveBlurStyle.radial, sigma: 5.4, tintOpacity: .2)`，采样半径从 10.8 逻辑像素逐渐缩小到零。支持着色器滤镜的设备会对圆盘采样结果再做一次降噪。
 
 也可选用 `ProgressiveBlur(style: ProgressiveBlurStyle.coui, sigma: 6.2, tintOpacity: .25)`。在支持着色器滤镜的 Impeller 上使用横纵两次采样，其余渲染器按相同曲线分层模糊。设置 `reverse: true` 可将模糊最强处移到底部。
+
+使用 `fadeStart: .6` 可让前 60% 的区域保持完整模糊和着色，只在末端渐隐，适合包含标题和星期两行文字的固定栏。默认值 `0` 从边缘开始渐隐。

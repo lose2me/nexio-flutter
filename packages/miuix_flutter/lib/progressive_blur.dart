@@ -19,16 +19,22 @@ class ProgressiveBlur extends StatelessWidget {
     this.style = ProgressiveBlurStyle.linear,
     this.bands = 6,
     this.tintOpacity = .86,
+    this.fadeStart = 0,
     this.reverse = false,
     this.color,
     this.child,
   }) : assert(bands > 0 && bands <= 32),
        assert(tintOpacity >= 0 && tintOpacity <= 1),
+       assert(fadeStart >= 0 && fadeStart < 1),
        assert(sigma >= 0);
   final double sigma;
   final ProgressiveBlurStyle style;
   final double tintOpacity;
   final int bands;
+
+  /// Fraction of the strip at full strength before blur and tint fade out.
+  /// Measured from the bottom when [reverse] is true.
+  final double fadeStart;
   final bool reverse;
   final Color? color;
   final Widget? child;
@@ -56,18 +62,25 @@ class ProgressiveBlur extends StatelessWidget {
   // Match the variable-radius curve on renderers without shader filters.
   Widget _bands() {
     double amount(int i) {
-      final t = (reverse ? bands - 1 - i : i) / bands;
-      if (style == ProgressiveBlurStyle.linear) return 1 - t;
-      final u = 1 - (t + .5 / bands);
-      return u * u * (3 - 2 * u);
+      final index = reverse ? bands - 1 - i : i;
+      final linear = style == ProgressiveBlurStyle.linear;
+      final t = (index + (linear ? 0 : .5)) / bands;
+      final u = ((1 - t) / (1 - fadeStart)).clamp(0.0, 1.0);
+      return linear ? u : u * u * (3 - 2 * u);
     }
 
-    return Column(
-      children: [
-        for (int i = 0; i < bands; i++)
-          Expanded(child: _BlurBand(sigma * amount(i))),
-      ],
-    );
+    // Adjacent bands on the plateau share one backdrop read.
+    final strips = <Widget>[];
+    for (int i = 0; i < bands;) {
+      final value = amount(i);
+      int end = i + 1;
+      while (end < bands && amount(end) == value) {
+        end++;
+      }
+      strips.add(Expanded(flex: end - i, child: _BlurBand(sigma * value)));
+      i = end;
+    }
+    return Column(children: strips);
   }
 
   @override
@@ -95,6 +108,7 @@ class ProgressiveBlur extends StatelessWidget {
                         ? Alignment.bottomCenter
                         : Alignment.topCenter,
                     end: reverse ? Alignment.topCenter : Alignment.bottomCenter,
+                    stops: [fadeStart, 1],
                     colors: [
                       c.withValues(alpha: tintOpacity),
                       c.withValues(alpha: 0),
@@ -164,7 +178,8 @@ class _BlurState extends State<_BlurPasses> {
         ..setFloat(2, dx)
         ..setFloat(3, dy)
         ..setFloat(4, effect.sigma * density)
-        ..setFloat(5, effect.reverse ? 1 : 0);
+        ..setFloat(5, effect.reverse ? 1 : 0)
+        ..setFloat(6, effect.fadeStart);
       return ui.ImageFilter.shader(shader);
     }
 

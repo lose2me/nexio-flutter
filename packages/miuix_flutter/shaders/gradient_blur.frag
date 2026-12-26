@@ -4,6 +4,7 @@ uniform sampler2D source;
 uniform vec2 axis;
 uniform float sigma;
 uniform float reverseFade;
+uniform float fadeStart;
 out vec4 fragColor;
 
 vec4 readAt(vec2 point) {
@@ -14,7 +15,7 @@ vec4 readAt(vec2 point) {
 void main() {
     vec2 pos = FlutterFragCoord().xy;
     float v = pos.y / size.y;
-    float amount = smoothstep(0.0, 1.0, mix(1.0 - v, v, reverseFade));
+    float amount = smoothstep(0.0, 1.0 - fadeStart, mix(1.0 - v, v, reverseFade));
     float width = sigma * amount;
     vec4 center = readAt(pos);
     if (width < 0.32) {

@@ -102,6 +102,52 @@ void main() {
       expect(tint.colors.last.a, 0);
     },
   );
+  testWidgets('a protected header shares a single full-strength backdrop', (
+    tester,
+  ) async {
+    for (final style in [
+      ProgressiveBlurStyle.radial,
+      ProgressiveBlurStyle.coui,
+    ]) {
+      for (final reverse in [false, true]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SizedBox.expand(
+              child: ProgressiveBlur(
+                bands: 8,
+                sigma: 6,
+                fadeStart: .625,
+                style: style,
+                reverse: reverse,
+              ),
+            ),
+          ),
+        );
+        final layers = find.byType(BackdropFilter);
+        expect(layers, findsNWidgets(4));
+        final full = reverse ? layers.last : layers.first;
+        expect(
+          tester.widget<BackdropFilter>(full).filter,
+          ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+        );
+        expect(
+          tester.getSize(full).height,
+          tester.getSize(find.byType(ProgressiveBlur)).height * .625,
+        );
+        final tint =
+            tester
+                    .widget<DecoratedBox>(
+                      find.descendant(
+                        of: find.byType(ProgressiveBlur),
+                        matching: find.byType(DecoratedBox),
+                      ),
+                    )
+                    .decoration
+                as BoxDecoration;
+        expect((tint.gradient as LinearGradient).stops, [.625, 1]);
+      }
+    }
+  });
   testWidgets('tap and drag each emit one change', (tester) async {
     final changes = <bool>[];
     await tester.pumpWidget(
