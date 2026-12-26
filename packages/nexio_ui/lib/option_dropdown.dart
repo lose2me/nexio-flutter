@@ -13,6 +13,7 @@ class NexioOptionDropdown<T extends Object> extends StatelessWidget {
     this.subtitle,
     this.haptics = true,
     this.width = 200,
+    this.maxHeight,
     this.surfaceBuilder,
   });
 
@@ -23,6 +24,7 @@ class NexioOptionDropdown<T extends Object> extends StatelessWidget {
   final ValueChanged<T>? onChanged;
   final bool haptics;
   final double width;
+  final double? maxHeight;
   final Widget Function(BuildContext, double, Widget)? surfaceBuilder;
 
   @override
@@ -32,6 +34,7 @@ class NexioOptionDropdown<T extends Object> extends StatelessWidget {
     detail: options[value],
     haptics: haptics,
     width: width,
+    maxHeight: maxHeight,
     surfaceBuilder: surfaceBuilder,
     items: [
       if (onChanged != null)
@@ -54,6 +57,7 @@ class NexioActionDropdown extends StatelessWidget {
     this.detail,
     this.haptics = true,
     this.width = 200,
+    this.maxHeight,
     this.surfaceBuilder,
   });
 
@@ -62,6 +66,7 @@ class NexioActionDropdown extends StatelessWidget {
   final List<NexioMenuItem> items;
   final bool haptics;
   final double width;
+  final double? maxHeight;
   final Widget Function(BuildContext, double, Widget)? surfaceBuilder;
 
   @override
@@ -91,6 +96,7 @@ class NexioActionDropdown extends StatelessWidget {
       width: width,
       haptics: haptics,
       keepTriggerVisible: true,
+      maxHeight: maxHeight,
       anchorPadding: const EdgeInsetsDirectional.only(
         top: 12,
         bottom: 12,

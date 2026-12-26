@@ -32,9 +32,11 @@ class NexioMorphMenu extends StatefulWidget {
     this.surfaceBuilder,
     this.haptics = true,
     this.width = 200,
+    this.maxHeight,
     this.keepTriggerVisible = false,
     this.anchorPadding = EdgeInsets.zero,
-  }) : assert(width >= 140);
+  }) : assert(width >= 140),
+       assert(maxHeight == null || maxHeight > 0);
 
   final String label;
   final Widget child;
@@ -48,6 +50,9 @@ class NexioMorphMenu extends StatefulWidget {
   surfaceBuilder;
   final bool haptics;
   final double width;
+
+  /// Upper bound for the scrollable panel, within safe areas and the keyboard.
+  final double? maxHeight;
 
   /// Keep a surrounding label visible for a preference row.
   final bool keepTriggerVisible;
@@ -184,6 +189,15 @@ class _MorphMenuState extends State<NexioMorphMenu>
       if (box is RenderBox &&
           box.hasSize &&
           (Offset.zero & box.size).contains(box.globalToLocal(point))) {
+        // A scroll view lays out rows outside its viewport. A long press is
+        // tracked by the trigger and must not select those invisible rows.
+        final RenderObject? viewport = RenderAbstractViewport.maybeOf(box);
+        if (viewport is RenderBox &&
+            !(Offset.zero & viewport.size).contains(
+              viewport.globalToLocal(point),
+            )) {
+          break;
+        }
         hit = row.key;
         break;
       }
@@ -272,8 +286,17 @@ class _MorphMenuState extends State<NexioMorphMenu>
         key: rows.putIfAbsent(key, GlobalKey.new),
         onTap: () => _activate(index),
         child: Container(
-          constraints: BoxConstraints(minHeight: detail == null ? 44 : 64),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          constraints: BoxConstraints(
+            minHeight: detail != null
+                ? 64
+                : widget.keepTriggerVisible
+                ? 41.5
+                : 44,
+          ),
+          padding: EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: widget.keepTriggerVisible ? 10.5 : 7,
+          ),
           decoration: ShapeDecoration(
             color: hover == key
                 ? theme.colorScheme.onSurface.withValues(alpha: .085)
@@ -293,7 +316,7 @@ class _MorphMenuState extends State<NexioMorphMenu>
                     Text(
                       title,
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: widget.keepTriggerVisible ? 15.6 : 16,
                         height: 1.3,
                         color: titleColor,
                         fontWeight: FontWeight.w500,
@@ -457,13 +480,26 @@ class _MorphMenuState extends State<NexioMorphMenu>
     // Reserve space for either layer to avoid flipping on submenu selection.
     final group = widget.group;
     final rows = math.max(widget.items.length, group?.choices.length ?? 0);
-    final contentHeight =
-        16 +
-        rows * math.max(44, textSize * 1.3 + 14) +
-        (group == null ? 0 : 80) +
-        (widget.description == null ? 0 : 8 * textSize);
+    final rowHeight = widget.keepTriggerVisible
+        ? math.max(41.5, media.textScaler.scale(15.6) * 1.3 + 21)
+        : math.max(44.0, textSize * 1.3 + 14);
+    // NexioUI's preference popup measures at most the first eight rows.
+    // Include the top inset, with the bottom inset on the last row only.
+    final limit = math.min(
+      widget.maxHeight ?? double.infinity,
+      widget.keepTriggerVisible && rows > 8
+          ? 8 + 8 * rowHeight
+          : double.infinity,
+    );
+    final contentHeight = math.min(
+      limit,
+      16 +
+          rows * rowHeight +
+          (group == null ? 0 : 80) +
+          (widget.description == null ? 0 : 8 * textSize),
+    );
     final upward = below < contentHeight && above > below;
-    final height = math.max(0.0, upward ? above : below);
+    final height = math.min(limit, math.max(0.0, upward ? above : below));
     final align = Alignment(rtl ? -1 : 1, upward ? 1 : -1);
     final main = SizedBox(width: width, child: _entries(context, false));
     final sub = widget.group == null

@@ -76,6 +76,65 @@ void main() {
   );
 
   const surface = ValueKey('dropdown');
+  testWidgets(
+    'a long list stops after eight rows, a hidden row cannot be drag-selected',
+    (t) async {
+      int? selected;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: NexioOptionDropdown<int>(
+              title: 'Provider',
+              value: 0,
+              options: {for (int i = 0; i < 14; i++) i: 'Name $i'},
+              maxHeight: 420,
+              onChanged: (v) => selected = v,
+              surfaceBuilder: (context, radius, child) =>
+                  Material(key: surface, child: child),
+            ),
+          ),
+        ),
+      );
+      final gesture = await t.startGesture(t.getCenter(find.text('Provider')));
+      await t.pump(const Duration(milliseconds: 650));
+      await t.pumpAndSettle();
+      expect(t.getSize(find.byKey(surface)).height, closeTo(340, 1));
+      final last = find.text('Name 9');
+      expect(last.hitTestable(), findsNothing);
+      await gesture.moveTo(t.getCenter(last));
+      await t.pump();
+      await gesture.up();
+      await t.pumpAndSettle();
+      expect(selected, isNull);
+      await t.ensureVisible(find.text('Name 13'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Name 13'));
+      await t.pumpAndSettle();
+      expect(selected, 13);
+    },
+  );
+
+  testWidgets('a caller can further restrict dropdown height', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NexioActionDropdown(
+            title: 'Options',
+            maxHeight: 140,
+            items: [
+              for (int i = 0; i < 6; i++) NexioMenuItem('Item $i', () {}),
+            ],
+            surfaceBuilder: (context, radius, child) =>
+                Material(key: surface, child: child),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('Options'));
+    await t.pumpAndSettle();
+    expect(t.getSize(find.byKey(surface)).height, 140);
+    expect(find.text('Item 5').hitTestable(), findsNothing);
+  });
   late List<int> picked;
   Future<void> show(
     WidgetTester tester, {
