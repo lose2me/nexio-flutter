@@ -46,7 +46,7 @@ return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", on
 
 仅覆盖课表应用使用的组件，不提供 Kotlin 库的全部 API。
 
-图标用法 `const NexioIcon(NexioSymbol.months, size: 24)`。图形来自 NexioUI 使用的 Miuix 矢量图标，包含文件夹、课表编辑和分栏控件。`lib/icon_paths.dart` 保存 24 × 24 的 SVG 路径，首次绘制时解析，每个图标复用一份路径。
+图标用法 `const NexioIcon(NexioSymbol.months, size: 24)`。图形来自 NexioUI 使用的 Miuix 矢量图标，包含文件夹、课表编辑、分栏控件、反馈、开发进度、个人资料、最近访问和收藏。`lib/icon_paths.dart` 保存 24 × 24 的 SVG 路径，首次绘制时解析，每个图标复用一份路径。
 
 底部导航和侧栏共用 `NexioBar`，支持点击和拖动。将 `direction` 设为 `Axis.vertical` 即可用于侧栏，也可传入以页为单位的 `position` 与页面动画同步。
 

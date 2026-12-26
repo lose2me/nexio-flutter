@@ -62,6 +62,11 @@ enum NexioSymbol {
   verticalSplit,
   normalClose,
   singlePane,
+  favoritesFill,
+  tasks,
+  messages,
+  recent,
+  contactsCircle,
 }
 
 class NexioIcon extends StatelessWidget {
