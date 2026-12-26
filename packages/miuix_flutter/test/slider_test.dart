@@ -1,3 +1,4 @@
+import 'dart:ui' show SemanticsAction;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import 'package:miuix_flutter/miuix_flutter.dart';
 void main() {
   double value = .5;
   final saved = <double>[];
+  final changes = <double>[];
   final bar = find.byType(Slider);
   Future<void> open(
     WidgetTester tester, {
@@ -17,6 +19,7 @@ void main() {
   }) async {
     value = .5;
     saved.clear();
+    changes.clear();
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -33,7 +36,12 @@ void main() {
                     divisions: divisions,
                     semanticsLabel: 'Tint',
                     haptics: false,
-                    onChanged: active ? (v) => update(() => value = v) : null,
+                    onChanged: active
+                        ? (v) {
+                            changes.add(v);
+                            update(() => value = v);
+                          }
+                        : null,
                     onChangeEnd: saved.add,
                   ),
                 ),
@@ -61,6 +69,32 @@ void main() {
     expect(value, greaterThan(.5));
   });
 
+  testWidgets('track follows the drag without committing fractional steps', (
+    tester,
+  ) async {
+    await open(tester, divisions: 4);
+    final gesture = await tester.startGesture(tester.getCenter(bar));
+    await tester.pump(const Duration(milliseconds: 160));
+    await gesture.moveBy(const Offset(42, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(11, 0));
+    await tester.pump();
+    final first = tester.widget<Slider>(bar);
+    expect(first.divisions, isNull);
+    expect(first.value, isNot(value));
+    final before = List.of(changes);
+    await gesture.moveBy(const Offset(1, 0));
+    await tester.pump();
+    expect(tester.widget<Slider>(bar).value, greaterThan(first.value));
+    expect(changes, before);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(bar).divisions, 4);
+    expect(tester.widget<Slider>(bar).value, value);
+    expect(value * 4, (value * 4).round());
+    expect(saved, [value]);
+  });
+
   for (final rtl in [false, true]) {
     testWidgets(
       'thumb reaches endpoints, snaps to default and reports finish in RTL=$rtl',
@@ -79,6 +113,19 @@ void main() {
       },
     );
   }
+  testWidgets('screen reader steps away from the default and back', (
+    tester,
+  ) async {
+    await open(tester, divisions: 100, threshold: .05);
+    for (final action in [SemanticsAction.increase, SemanticsAction.decrease]) {
+      final node = tester.getSemantics(bar);
+      node.owner!.performAction(node.id, action);
+      await tester.pumpAndSettle();
+    }
+    expect(saved, [.51, .5]);
+    expect(changes, saved);
+  });
+
   testWidgets('keyboard can leave the snap point one step at a time', (
     tester,
   ) async {
@@ -89,6 +136,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
       expect(value, closeTo(.5 + i * .01, .0001));
+      expect(saved.last, value);
     }
   });
 

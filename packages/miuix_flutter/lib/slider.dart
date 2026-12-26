@@ -2,7 +2,7 @@ part of 'miuix_flutter.dart';
 
 /// A capsule slider. The white thumb stays inside the track, including at
 /// the two end stops. Flutter's slider handles keyboard, focus and semantics.
-class MiuixSlider extends StatelessWidget {
+class MiuixSlider extends StatefulWidget {
   const MiuixSlider({
     super.key,
     required this.value,
@@ -37,74 +37,121 @@ class MiuixSlider extends StatelessWidget {
   final String Function(double)? semanticFormatterCallback;
 
   @override
+  State<MiuixSlider> createState() => _MiuixSliderState();
+}
+
+class _MiuixSliderState extends State<MiuixSlider> {
+  double? _drag;
+
+  @override
+  void didUpdateWidget(MiuixSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.onChanged == null ||
+        widget.min != oldWidget.min ||
+        widget.max != oldWidget.max ||
+        widget.divisions != oldWidget.divisions) {
+      _drag = null;
+    }
+  }
+
+  double _step(double input) {
+    final count = widget.divisions;
+    if (count == null) return input;
+    final range = widget.max - widget.min;
+    final step = ((input - widget.min) * count / range).round();
+    if (step == count) return widget.max;
+    return widget.min + range * step / count;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.onSurface;
-    final stops = divisions != null && divisions! <= 8 ? divisions : null;
+    final divisions = widget.divisions;
+    final stops = divisions != null && divisions <= 8 ? divisions : null;
+    final mark = widget.mark;
+    final range = widget.max - widget.min;
     double adjust(double input) {
-      final point = mark;
-      // Keyboard and accessibility actions advance by exactly one division.
-      // Never pull that step back onto the mark.
-      if (divisions != null &&
-          ((input - value).abs() * divisions! / (max - min)).round() <= 1) {
+      // A single keyboard or accessibility action starts and ends in one
+      // event. It must be possible to step away from the magnet.
+      if (_drag == null &&
+          divisions != null &&
+          ((input - widget.value).abs() * divisions / range).round() <= 1) {
         return input;
       }
-      if (point != null &&
+      if (mark != null &&
           stops == null &&
-          input != min &&
-          input != max &&
-          (input - point).abs() < (max - min) * snapThreshold) {
-        return point;
+          input != widget.min &&
+          input != widget.max &&
+          (input - mark).abs() < range * widget.snapThreshold) {
+        return mark;
       }
       return input;
     }
 
-    return Semantics(
-      label: semanticsLabel,
-      child: SliderTheme(
-        data: SliderTheme.of(context).copyWith(
-          activeTrackColor: activeColor,
-          inactiveTrackColor: color.withValues(alpha: .075),
-          disabledActiveTrackColor: activeColor.withValues(alpha: .32),
-          disabledInactiveTrackColor: color.withValues(alpha: .04),
-          thumbColor: Colors.white,
-          disabledThumbColor: Colors.white.withValues(alpha: .77),
-          trackHeight: 26,
-          trackShape: _CapsuleTrack(stops),
-          thumbShape: const RoundSliderThumbShape(
-            enabledThumbRadius: 9,
-            disabledThumbRadius: 9,
-            elevation: 0,
-            pressedElevation: 0,
+    void move(double input) {
+      final next = adjust(input);
+      final previous = _step(_drag ?? widget.value);
+      // Material animates each discrete step. Track the pointer continuously
+      // and notify the owner only when the rounded selection changes.
+      if (divisions != null) setState(() => _drag = next);
+      final value = _step(next);
+      if (previous == value) return;
+      if (widget.haptics &&
+          (stops != null ||
+              value == widget.min ||
+              value == widget.max ||
+              value == mark)) {
+        HapticFeedback.selectionClick();
+      }
+      widget.onChanged!(value);
+    }
+
+    void finish(double input) {
+      final end = _step(_drag ?? adjust(input));
+      if (_drag != null) setState(() => _drag = null);
+      widget.onChangeEnd?.call(end);
+    }
+
+    return MergeSemantics(
+      child: Semantics(
+        label: widget.semanticsLabel,
+        child: SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            activeTrackColor: widget.activeColor,
+            inactiveTrackColor: color.withValues(alpha: .075),
+            disabledActiveTrackColor: widget.activeColor.withValues(alpha: .32),
+            disabledInactiveTrackColor: Colors.white.withValues(alpha: .22),
+            thumbColor: Colors.white,
+            disabledThumbColor: Colors.white.withValues(alpha: .77),
+            trackHeight: 26,
+            trackShape: _CapsuleTrack(
+              stops,
+              mark == null ? null : (mark - widget.min) / range,
+            ),
+            thumbShape: const RoundSliderThumbShape(
+              enabledThumbRadius: 9,
+              disabledThumbRadius: 9,
+              elevation: 0,
+              pressedElevation: 0,
+            ),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 17),
+            overlayColor: widget.activeColor.withValues(alpha: .16),
+            tickMarkShape: SliderTickMarkShape.noTickMark,
+            showValueIndicator: ShowValueIndicator.never,
           ),
-          overlayShape: const RoundSliderOverlayShape(overlayRadius: 17),
-          overlayColor: activeColor.withValues(alpha: .16),
-          tickMarkShape: SliderTickMarkShape.noTickMark,
-          showValueIndicator: ShowValueIndicator.never,
-        ),
-        child: SizedBox(
-          height: 46,
-          child: Slider(
-            padding: EdgeInsets.zero,
-            value: value,
-            min: min,
-            max: max,
-            divisions: divisions,
-            semanticFormatterCallback: semanticFormatterCallback,
-            onChangeStart: onChangeStart,
-            onChanged: onChanged == null
-                ? null
-                : (raw) {
-                    final v = adjust(raw);
-                    if (v == value) return;
-                    if (haptics &&
-                        (stops != null || v == min || v == max || v == mark)) {
-                      HapticFeedback.selectionClick();
-                    }
-                    onChanged!(v);
-                  },
-            onChangeEnd: onChangeEnd == null
-                ? null
-                : (v) => onChangeEnd!(adjust(v)),
+          child: SizedBox(
+            height: 46,
+            child: Slider(
+              padding: EdgeInsets.zero,
+              value: _drag ?? widget.value,
+              min: widget.min,
+              max: widget.max,
+              divisions: _drag == null ? divisions : null,
+              semanticFormatterCallback: widget.semanticFormatterCallback,
+              onChangeStart: widget.onChangeStart,
+              onChanged: widget.onChanged == null ? null : move,
+              onChangeEnd: finish,
+            ),
           ),
         ),
       ),
@@ -113,7 +160,8 @@ class MiuixSlider extends StatelessWidget {
 }
 
 class _CapsuleTrack extends SliderTrackShape {
-  const _CapsuleTrack(this.stops);
+  const _CapsuleTrack(this.stops, this.mark);
+  final double? mark;
   final int? stops;
 
   @override
@@ -189,17 +237,23 @@ class _CapsuleTrack extends SliderTrackShape {
       sliderTheme.activeTrackColor,
       sliderTheme.disabledActiveTrackColor,
     );
+    void dot(double fraction) {
+      final x = bar.left + bar.width * (rtl ? 1 - fraction : fraction);
+      if ((x - thumbCenter.dx).abs() < radius) return;
+      ink.color = (rtl ? x > thumbCenter.dx : x < thumbCenter.dx)
+          ? Colors.white.withValues(alpha: .55)
+          : sliderTheme.activeTrackColor!.withValues(
+              alpha: isEnabled ? .28 : .13,
+            );
+      context.canvas.drawCircle(Offset(x, bar.center.dy), 3, ink);
+    }
+
     if (stops case final int count) {
       for (int i = 0; i <= count; i++) {
-        final x = bar.left + bar.width * i / count;
-        if ((x - thumbCenter.dx).abs() < radius) continue;
-        ink.color = (rtl ? x > thumbCenter.dx : x < thumbCenter.dx)
-            ? Colors.white.withValues(alpha: .55)
-            : sliderTheme.activeTrackColor!.withValues(
-                alpha: isEnabled ? .28 : .13,
-              );
-        context.canvas.drawCircle(Offset(x, bar.center.dy), 3, ink);
+        dot(i / count);
       }
+    } else if (mark case final double fraction) {
+      dot(fraction);
     }
   }
 }
