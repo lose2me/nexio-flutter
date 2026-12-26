@@ -13,6 +13,7 @@ class MiuixSlider extends StatelessWidget {
     this.max = 1,
     this.divisions,
     this.mark,
+    this.snapThreshold = .013,
     this.activeColor = miuixBlue,
     this.haptics = true,
     this.semanticsLabel,
@@ -20,10 +21,14 @@ class MiuixSlider extends StatelessWidget {
   }) : assert(max > min),
        assert(value >= min && value <= max),
        assert(divisions == null || divisions > 0),
+       assert(snapThreshold >= 0 && snapThreshold <= 1),
        assert(mark == null || (mark >= min && mark <= max));
 
   final double min, max, value;
   final double? mark;
+
+  /// Fraction of the range that snaps to the default. Zero disables snapping.
+  final double snapThreshold;
   final int? divisions;
   final ValueChanged<double>? onChanged, onChangeStart, onChangeEnd;
   final Color activeColor;
@@ -37,9 +42,17 @@ class MiuixSlider extends StatelessWidget {
     final stops = divisions != null && divisions! <= 8 ? divisions : null;
     double adjust(double input) {
       final point = mark;
+      // Keyboard and accessibility actions advance by exactly one division.
+      // Never pull that step back onto the mark.
+      if (divisions != null &&
+          ((input - value).abs() * divisions! / (max - min)).round() <= 1) {
+        return input;
+      }
       if (point != null &&
           stops == null &&
-          (input - point).abs() < (max - min) * .013) {
+          input != min &&
+          input != max &&
+          (input - point).abs() < (max - min) * snapThreshold) {
         return point;
       }
       return input;

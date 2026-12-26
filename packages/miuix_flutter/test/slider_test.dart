@@ -12,6 +12,7 @@ void main() {
     WidgetTester tester, {
     bool rtl = false,
     bool active = true,
+    double threshold = .013,
     int? divisions,
   }) async {
     value = .5;
@@ -28,6 +29,7 @@ void main() {
                   builder: (context, update) => MiuixSlider(
                     value: value,
                     mark: .5,
+                    snapThreshold: threshold,
                     divisions: divisions,
                     semanticsLabel: 'Tint',
                     haptics: false,
@@ -42,6 +44,22 @@ void main() {
       ),
     );
   }
+
+  testWidgets('snap distance is configurable and never hides the ends', (
+    tester,
+  ) async {
+    await open(tester, threshold: .05);
+    await tester.tapAt(tester.getCenter(bar) + const Offset(9, 0));
+    await tester.pumpAndSettle();
+    expect(value, .5);
+    await tester.tapAt(tester.getCenter(bar) + const Offset(24, 0));
+    await tester.pumpAndSettle();
+    expect(value, greaterThan(.55));
+    await open(tester, threshold: 0);
+    await tester.tapAt(tester.getCenter(bar) + const Offset(2, 0));
+    await tester.pumpAndSettle();
+    expect(value, greaterThan(.5));
+  });
 
   for (final rtl in [false, true]) {
     testWidgets(
@@ -61,6 +79,19 @@ void main() {
       },
     );
   }
+  testWidgets('keyboard can leave the snap point one step at a time', (
+    tester,
+  ) async {
+    await open(tester, divisions: 100, threshold: .05);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    for (int i = 1; i <= 6; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(value, closeTo(.5 + i * .01, .0001));
+    }
+  });
+
   testWidgets(
     'keyboard steps one division and disabled control ignores drags',
     (tester) async {

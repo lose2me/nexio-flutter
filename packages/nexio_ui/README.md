@@ -24,6 +24,8 @@ return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", on
 
 `NexioColorPalette(color: color, onChanged: select)` 支持点按、滑动选色和调节透明度。用 `colorLabel` 和 `opacityLabel` 设置读屏标签。
 
+`NexioInlineNumber(value: height, min: 34, max: 92, label: '卡片高度', onChanged: setHeight)` 可直接编辑滑杆旁的数值，失焦时恢复规范格式。
+
 `NexioTextField(label: "课表名称", inDialog: true, onChanged: onNameChanged)` 在输入后把标签移到框内上方。可传入 `controller` 或 `initialValue`，支持多行、表单校验和减少动态效果。
 
 `NexioCheckbox(value: selected, label: "单周", onTap: toggle)` 支持三态选择。传入 `null` 表示只选中一部分。如果整行已经负责点击与文字，可以把 `NexioCheckMark(value: selected)` 放在行尾。
