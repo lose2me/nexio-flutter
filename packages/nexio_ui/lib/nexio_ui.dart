@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+import 'dart:typed_data' show Float32List;
 
 // Keep the same Material types on Flutter OH 3.44 and newer Flutter SDKs.
 // ignore: deprecated_member_use
@@ -21,6 +22,7 @@ part 'card_expand.dart';
 part 'page_indicator.dart';
 part 'progress_bar.dart';
 part 'flow_background.dart';
+part 'flip_transition.dart';
 part 'capsule_strip.dart';
 part 'morph_menu.dart';
 part 'shortcut_bar.dart';
