@@ -28,6 +28,26 @@ void main() {
   }
 
   testWidgets(
+    'initial text starts with the caret at the leading edge on focus',
+    (t) async {
+      await show(
+        t,
+        const NexioTextField(
+          label: 'Term',
+          initialValue: 'Fall',
+          autofocus: true,
+        ),
+      );
+      final edit = t.widget<EditableText>(find.byType(EditableText));
+      expect(edit.focusNode.hasFocus, isTrue);
+      expect(
+        edit.controller.selection,
+        const TextSelection.collapsed(offset: 0),
+      );
+    },
+  );
+
+  testWidgets(
     'focus leaves the placeholder centered and typing moves it inside the same box',
     (t) async {
       var value = '';

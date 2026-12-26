@@ -52,7 +52,14 @@ class _NexioTextFieldState extends State<NexioTextField> {
 
   void _bind(String value) {
     if (widget.controller == null) {
-      _local = TextEditingController(text: value);
+      // Nexio's initial edit starts before the existing text. Flutter's
+      // default invalid selection moves to the end when focus arrives.
+      _local = TextEditingController.fromValue(
+        TextEditingValue(
+          text: value,
+          selection: const TextSelection.collapsed(offset: 0),
+        ),
+      );
     }
     _hasText = _controller.text.isNotEmpty;
     _controller.addListener(_trackLabel);
