@@ -34,6 +34,97 @@ class NexioFlowBackground extends StatefulWidget {
     this.base,
   });
 
+  /// Original NexioUI full-screen preset with independent four-light
+  /// palettes for each of the three color stages.
+  factory NexioFlowBackground.os3({
+    Key? key,
+    required ValueListenable<double> seconds,
+    required bool dark,
+    required bool tablet,
+    Color? base,
+  }) {
+    final palette = switch ((tablet, dark)) {
+      (false, false) => const [
+        Color(0xffffe6f0),
+        Color(0xffffd6e3),
+        Color(0xfff7bad1),
+        Color(0xffa3a6fa),
+        Color(0xff94bdff),
+        Color(0xffffe6ed),
+        Color(0xffbdc2ff),
+        Color(0xfff7c4d6),
+        Color(0xfffadbe6),
+        Color(0xff99bafa),
+        Color(0xffebedff),
+        Color(0xff8fb0ff),
+      ],
+      (false, true) => const [
+        Color(0x66330fe0),
+        Color(0x804d248c),
+        Color(0x8000a3f5),
+        Color(0x661c29d4),
+        Color(0x801226c9),
+        Color(0x809e36ab),
+        Color(0x800f40d6),
+        Color(0x800033c7),
+        Color(0x66944dbd),
+        Color(0x80452e99),
+        Color(0x80a8429e),
+        Color(0x991f29b3),
+      ],
+      (true, false) => const [
+        Color(0xfffcc4db),
+        Color(0xffbdc2ff),
+        Color(0xffb8bdff),
+        Color(0xfffac2cc),
+        Color(0xffa8bfff),
+        Color(0xffffdbe8),
+        Color(0xffbdc2ff),
+        Color(0xfff7c4d6),
+        Color(0xfff7c9d9),
+        Color(0xffa6adfa),
+        Color(0xffa8c4ff),
+        Color(0xffb8bafa),
+      ],
+      (true, true) => const [
+        Color(0x66a8429e),
+        Color(0x800f40d6),
+        Color(0x8000a3f5),
+        Color(0x80242e8c),
+        Color(0x801226c9),
+        Color(0x801c29d4),
+        Color(0x800f40d6),
+        Color(0x80a8429e),
+        Color(0x80944dbd),
+        Color(0x801c29d4),
+        Color(0x80a8429e),
+        Color(0x99452e99),
+      ],
+    };
+    return NexioFlowBackground(
+      key: key,
+      seconds: seconds,
+      base: base,
+      colors: palette,
+      motion: NexioFlowMotion(
+        points: const [(.8, .2, 1), (.8, .9, 1), (.2, .9, 1), (.2, .2, 1)],
+        period: tablet
+            ? 7
+            : dark
+            ? 8
+            : 5,
+        light: dark ? 0 : .1,
+        desaturate: !dark
+            ? .2
+            : tablet
+            ? 0
+            : .17,
+        drift: dark && !tablet ? .4 : .2,
+        speed: 1,
+      ),
+    );
+  }
+
   final List<Color> colors;
   final ValueListenable<double> seconds;
   final NexioFlowMotion motion;
@@ -64,7 +155,7 @@ class _FlowState extends State<NexioFlowBackground> {
 
   @override
   Widget build(BuildContext c) {
-    assert(widget.colors.length == 6);
+    assert(widget.colors.length == 6 || widget.colors.length == 12);
     assert(widget.motion.points.length == 4);
     final still =
         MediaQuery.disableAnimationsOf(c) || !TickerMode.valuesOf(c).enabled;
@@ -121,6 +212,10 @@ class _FlowPainter extends CustomPainter {
     final f =
         1 -
         math.exp(-5.32 * u) * (math.cos(2.58 * u) + 2.06 * math.sin(2.58 * u));
+    final colors = layer.colors;
+    final stride = colors.length == 12 ? 2 : 1;
+    final start = _stages[stage] * stride;
+    final end = _stages[(stage + 1) % 4] * stride;
     for (var i = 0; i < 4; i++) {
       final (px, py, r) = motion.points[i];
       final x = px + math.sin(t + py) * motion.drift;
@@ -129,8 +224,8 @@ class _FlowPainter extends CustomPainter {
         ..setFloat(6 + 3 * i, x)
         ..setFloat(7 + 3 * i, y)
         ..setFloat(8 + 3 * i, r);
-      final a = layer.colors[(_stages[stage] + i) % 6];
-      final b = layer.colors[(_stages[(stage + 1) % 4] + i) % 6];
+      final a = colors[(start + i) % colors.length];
+      final b = colors[(end + i) % colors.length];
       final color = f == 0 ? a : Color.lerp(a, b, f)!;
       fx
         ..setFloat(18 + 4 * i, color.r)

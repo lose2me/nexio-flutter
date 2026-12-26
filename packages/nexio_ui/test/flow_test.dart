@@ -5,6 +5,40 @@ import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
   testWidgets(
+    'OS3 selects independent phone and tablet palettes with the same phase',
+    (t) async {
+      final clock = ValueNotifier(0.0);
+      addTearDown(clock.dispose);
+      final colors = <Color>{};
+      for (final dark in [false, true]) {
+        for (final tablet in [false, true]) {
+          final flow = NexioFlowBackground.os3(
+            seconds: clock,
+            dark: dark,
+            tablet: tablet,
+          );
+          colors.add(flow.colors.first);
+          expect(flow.colors, hasLength(12));
+          expect(
+            flow.motion.period,
+            tablet
+                ? 7
+                : dark
+                ? 8
+                : 5,
+          );
+          await t.pumpWidget(MaterialApp(home: flow));
+          for (final seconds in [2.7, 6.1, 10.2, 14.7, 19.2]) {
+            clock.value = seconds;
+            await t.pump();
+            expect(t.takeException(), isNull);
+          }
+        }
+      }
+      expect(colors, hasLength(4));
+    },
+  );
+  testWidgets(
     'flow shares a clock without rebuilding the page and detaches when inactive',
     (tester) async {
       final seconds = ValueNotifier(0.0);

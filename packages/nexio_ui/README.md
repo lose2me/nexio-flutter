@@ -30,7 +30,7 @@ return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", on
 
 `NexioPageIndicator(labels: labels, position: page, onSelected: select)` 接收连续的翻页位置。选中胶囊会随手指在相邻页面间伸缩，支持点按跳转与双向文字。
 
-`NexioFlowBackground(colors: palette, seconds: clock)` 使用六个颜色和四个移动光点绘制背景。传入按秒计时的 `ValueListenable<double>`，页面被遮挡时可暂停同一个时钟。用 `NexioFlowMotion` 调整光点位置、半径、漂移速度和换色周期。
+`NexioFlowBackground(colors: palette, seconds: clock)` 使用六个颜色和四个移动光点绘制背景。传入按秒计时的 `ValueListenable<double>`，页面被遮挡时可暂停同一个时钟。用 `NexioFlowMotion` 调整光点位置、半径、漂移速度和换色周期。`NexioFlowBackground.os3(seconds: clock, dark: dark, tablet: tablet)` 按设备和外观选择 NexioUI 原版的三组渐变色。
 
 `NexioProgressBar(progress: .6)` 显示带锥形光效的进度条，传入 `null` 时收成细线。组件会跟随文字方向和系统减少动态效果设置。
 
