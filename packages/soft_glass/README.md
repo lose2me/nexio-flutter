@@ -1,6 +1,6 @@
 # Soft Glass
 
-参考 [SoftGlass](https://github.com/HaoZai000/SoftGlass) 重写的 Flutter 背景滤镜。实时滤镜在 Impeller 上使用片段着色器采样、折射和照明，其他后端自动使用模糊。柔光和液态两档沿连续圆角绘制边缘高光。`rim` 控制高光，`edgeThickness` 调节边缘宽度。可在首帧前调用 `await SoftGlass.preload()`。
+参考 [SoftGlass](https://github.com/HaoZai000/SoftGlass) 重写的 Flutter 背景滤镜。实时滤镜在 Impeller 上使用片段着色器采样、折射和照明，其他后端自动使用模糊。柔光和液态两档沿连续圆角绘制边缘高光。设置 `card: true` 后，磨砂与无材质卡片也能单独绘制描边，无需启用折射。`rim` 控制高光，`edgeThickness` 调节边缘宽度。可在首帧前调用 `await SoftGlass.preload()`。
 
 ```yaml
 dependencies:

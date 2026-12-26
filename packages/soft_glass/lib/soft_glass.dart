@@ -68,7 +68,8 @@ class SoftGlass extends StatefulWidget {
   /// Scales the refraction band independently of the depth of the lens.
   final double edgeThickness;
 
-  /// Directional specular light and the painted edge share this switch.
+  /// Cards retain a painted edge even without refraction. Floating controls
+  /// only draw this highlight for the soft and liquid presets.
   final bool rim;
 
   /// Cards use a shorter lens, a softer rim and an explicit background blur.
@@ -171,7 +172,7 @@ class _GlassState extends State<SoftGlass> {
     final mode = widget.material;
     final solid = mode == GlassMaterial.solid;
     final liquid = mode == GlassMaterial.liquid;
-    final rim = mode.refracts && widget.rim;
+    final rim = widget.rim && (widget.card || mode.refracts);
     final tint =
         widget.tint ??
         (dark ? const Color(0xB529292C) : const Color(0xA8FFFFFF));

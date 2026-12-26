@@ -81,6 +81,40 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a card rim does not require a shader or a backdrop filter', (
+    tester,
+  ) async {
+    for (final mode in [GlassMaterial.solid, GlassMaterial.frost]) {
+      for (final card in [false, true]) {
+        for (final rim in [false, true]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: SoftGlass(
+                material: mode,
+                card: card,
+                rim: rim,
+                child: const SizedBox.square(dimension: 80),
+              ),
+            ),
+          );
+          final edge = find.byWidgetPredicate(
+            (widget) =>
+                widget is CustomPaint &&
+                widget.child is SizedBox &&
+                widget.foregroundPainter != null,
+          );
+          expect(edge, card && rim ? findsOneWidget : findsNothing);
+          expect(
+            tester
+                .widgetList<BackdropFilter>(find.byType(BackdropFilter))
+                .where((layer) => layer.enabled),
+            hasLength(mode == GlassMaterial.frost ? 1 : 0),
+          );
+        }
+      }
+    }
+  });
+
   for (final material in GlassMaterial.values) {
     testWidgets('surface forwards interaction: $material', (tester) async {
       var tapped = false;
