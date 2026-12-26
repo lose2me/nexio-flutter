@@ -39,7 +39,7 @@ class _ShortcutBarState extends State<NexioShortcutBar>
     mass: 1,
     stiffness: 300,
   );
-  late final drift = AnimationController.unbounded(vsync: this);
+  late final AnimationController drift;
   int? pointer, highlight, focused;
   int position = 0;
   double down = 0;
@@ -47,6 +47,12 @@ class _ShortcutBarState extends State<NexioShortcutBar>
   EdgeInsets get padding => widget.showLabels
       ? const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5)
       : const EdgeInsets.all(NexioShortcutBar._padding);
+
+  @override
+  void initState() {
+    super.initState();
+    drift = AnimationController.unbounded(vsync: this);
+  }
 
   @override
   void dispose() {

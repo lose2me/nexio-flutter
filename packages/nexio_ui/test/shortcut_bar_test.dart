@@ -46,6 +46,16 @@ void main() {
       ),
     ),
   );
+  testWidgets('dismiss without touching the bar creates no ticker on exit', (
+    t,
+  ) async {
+    for (final labels in [false, true]) {
+      await t.pumpWidget(scene(labels: labels, reduce: labels));
+      await t.pumpWidget(const SizedBox.shrink());
+      expect(t.takeException(), isNull);
+    }
+  });
+
   testWidgets('sliding commits the final slot only on release', (t) async {
     await t.pumpWidget(scene());
     expect(t.getSize(find.byType(NexioShortcutBar)), const Size(186, 57));
