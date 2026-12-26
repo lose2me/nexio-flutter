@@ -27,16 +27,7 @@ class _ProgressState extends State<NexioProgressBar>
     with SingleTickerProviderStateMixin {
   static const off = (track: 0.0, alpha: 0.0, shape: 0.0, edge: 0.0);
   static const on = (track: 1.0, alpha: 1.0, shape: 1.0, edge: 1.0);
-  static final program = _loadProgram();
-  static Future<ui.FragmentProgram> _loadProgram() async {
-    const asset = 'shaders/conic_progress.frag';
-    try {
-      return await ui.FragmentProgram.fromAsset('packages/nexio_ui/$asset');
-    } on Exception {
-      // During the package's own tests the shader belongs to the root.
-      return ui.FragmentProgram.fromAsset(asset);
-    }
-  }
+  static final program = _nexioProgram('conic_progress.frag');
 
   late final motion = AnimationController(vsync: this);
   ui.FragmentShader? shader;

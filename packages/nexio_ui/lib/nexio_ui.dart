@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart'
     show computeHitSlop, kPrimaryButton, DragStartBehavior;
 import 'package:flutter/physics.dart';
@@ -19,6 +20,7 @@ part 'navigation.dart';
 part 'card_expand.dart';
 part 'page_indicator.dart';
 part 'progress_bar.dart';
+part 'flow_background.dart';
 part 'capsule_strip.dart';
 part 'morph_menu.dart';
 part 'morph_transition.dart';
@@ -32,6 +34,16 @@ part 'preference_focus.dart';
 part 'top_bar_material.dart';
 part 'collapsible_title.dart';
 part 'theme.dart';
+
+Future<ui.FragmentProgram> _nexioProgram(String name) async {
+  final asset = 'shaders/$name';
+  try {
+    return await ui.FragmentProgram.fromAsset('packages/nexio_ui/$asset');
+  } on Exception {
+    // In the package's own tests assets belong to the root.
+    return ui.FragmentProgram.fromAsset(asset);
+  }
+}
 
 class NexioPress extends StatefulWidget {
   const NexioPress({
