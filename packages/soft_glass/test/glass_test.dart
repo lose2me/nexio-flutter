@@ -5,6 +5,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:soft_glass/soft_glass.dart';
 
 void main() {
+  test('liquid and frosted materials have independent optical settings', () {
+    const sizes = [6.0, 12.0, 16.0, 24.0];
+    expect(sizes.map(GlassMaterial.liquid.blurFor), [4, 8, 12, 20]);
+    expect(sizes.map(GlassMaterial.soft.blurFor), sizes);
+    expect(sizes.map(GlassMaterial.frost.blurFor), sizes);
+    expect(sizes.map(GlassMaterial.solid.blurFor), everyElement(0));
+    expect(GlassMaterial.values.where((m) => m.refracts), [
+      GlassMaterial.soft,
+      GlassMaterial.liquid,
+    ]);
+  });
+
   testWidgets(
     'switching filters preserves a draft and disables both passes for solid fill',
     (tester) async {
@@ -18,6 +30,7 @@ void main() {
       for (final mode in [
         GlassMaterial.solid,
         GlassMaterial.frost,
+        GlassMaterial.liquid,
         GlassMaterial.soft,
       ]) {
         await tester.pumpWidget(page(mode));

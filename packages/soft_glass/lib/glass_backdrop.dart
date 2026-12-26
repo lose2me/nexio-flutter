@@ -203,22 +203,25 @@ class _SampleSurface extends SingleChildRenderObjectWidget {
   const _SampleSurface({
     required this.texture,
     required this.shader,
+    required this.tone,
     required super.child,
   });
   final _Texture? texture;
   final ui.FragmentShader? shader;
+  final ui.ColorFilter? tone;
   @override
   _RenderSampleSurface createRenderObject(BuildContext context) =>
-      _RenderSampleSurface(texture, shader);
+      _RenderSampleSurface(texture, shader, tone);
   @override
   void updateRenderObject(
     BuildContext context,
     _RenderSampleSurface renderObject,
-  ) => renderObject.update(texture, shader);
+  ) => renderObject.update(texture, shader, tone);
 }
 
 class _RenderSampleSurface extends RenderProxyBox {
-  _RenderSampleSurface(this.texture, this.shader);
+  _RenderSampleSurface(this.texture, this.shader, this.tone);
+  ui.ColorFilter? tone;
   _Texture? texture;
   ui.FragmentShader? shader;
   @override
@@ -233,7 +236,7 @@ class _RenderSampleSurface extends RenderProxyBox {
     super.detach();
   }
 
-  void update(_Texture? next, ui.FragmentShader? lens) {
+  void update(_Texture? next, ui.FragmentShader? lens, ui.ColorFilter? color) {
     if (next == null && texture == null) return;
     if (attached && texture?.motion != next?.motion) {
       texture?.motion.removeListener(markNeedsPaint);
@@ -241,6 +244,7 @@ class _RenderSampleSurface extends RenderProxyBox {
     }
     texture = next;
     shader = lens;
+    tone = color;
     markNeedsPaint();
   }
 
@@ -263,6 +267,7 @@ class _RenderSampleSurface extends RenderProxyBox {
         final extent = Size(rect.width / view.width, rect.height / view.height);
         final lens = shader;
         final canvas = context.canvas;
+        final paint = Paint()..colorFilter = tone;
         if (lens == null) {
           final image = source.image;
           canvas.drawImageRect(
@@ -270,19 +275,19 @@ class _RenderSampleSurface extends RenderProxyBox {
             Offset(origin.dx * image.width, origin.dy * image.height) &
                 Size(extent.width * image.width, extent.height * image.height),
             offset & size,
-            Paint()..filterQuality = FilterQuality.low,
+            paint..filterQuality = FilterQuality.low,
           );
         } else {
           lens
             ..setFloat(0, size.width)
             ..setFloat(1, size.height)
-            ..setFloat(10, origin.dx)
-            ..setFloat(11, origin.dy)
-            ..setFloat(12, extent.width)
-            ..setFloat(13, extent.height);
+            ..setFloat(11, origin.dx)
+            ..setFloat(12, origin.dy)
+            ..setFloat(13, extent.width)
+            ..setFloat(14, extent.height);
           canvas.save();
           canvas.translate(offset.dx, offset.dy);
-          canvas.drawRect(Offset.zero & size, Paint()..shader = lens);
+          canvas.drawRect(Offset.zero & size, paint..shader = lens);
           canvas.restore();
         }
       }

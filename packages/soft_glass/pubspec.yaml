@@ -1,5 +1,5 @@
 name: soft_glass
-version: 0.5.0
+version: 0.6.0
 description: Flutter port of soft_glass controls and effects used by Nexio Schedule.
 repository: https://github.com/lose2me/nexio-flutter/tree/main/packages/soft_glass
 publish_to: none

@@ -92,9 +92,50 @@ class _BudState extends State<GlassBud> with SingleTickerProviderStateMixin {
     final dock = widget.neighbor;
     final accent = widget.accent;
     final size = widget.size;
+    final color = ColorTween(
+      begin: base,
+      end:
+          accent?.withValues(
+            alpha: solid
+                ? 1
+                : dark
+                ? .62
+                : .72,
+          ) ??
+          base,
+    );
+    final corners = BorderRadius.circular(size.shortestSide / 2);
+    // Move the live lens as one surface. Only its shadow, tint and label
+    // change during the spring. Rebuilding the backdrop would also reset
+    // its image filters on every frame.
     return AnimatedBuilder(
       animation: motion,
-      child: widget.child,
+      child: SoftGlass(
+        material: widget.material,
+        tint: Colors.transparent,
+        radius: size.shortestSide / 2,
+        shadow: accent == null,
+        child: AnimatedBuilder(
+          animation: motion,
+          child: widget.child,
+          builder: (context, child) {
+            final progress = motion.value.clamp(0.0, 1.0);
+            final t = ((progress - .5) / .4).clamp(0.0, 1.0);
+            final blur = 8 * (1 - progress);
+            return ColoredBox(
+              color: color.transform(progress)!,
+              child: Opacity(
+                opacity: t * t * (3 - 2 * t),
+                child: ImageFiltered(
+                  enabled: blur > .05 && !solid,
+                  imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                  child: child!,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
       builder: (context, child) {
         final p = motion.value.clamp(0.0, 1.1);
         if (p == 0) return const SizedBox.shrink();
@@ -109,21 +150,6 @@ class _BudState extends State<GlassBud> with SingleTickerProviderStateMixin {
           width: size.width * scale,
           height: size.height * scale,
         );
-        final t = ((progress - .5) / .4).clamp(0.0, 1.0);
-        final blur = 8 * (1 - progress);
-        final tint = accent == null
-            ? base
-            : Color.lerp(
-                base,
-                accent.withValues(
-                  alpha: solid
-                      ? 1
-                      : dark
-                      ? .62
-                      : .72,
-                ),
-                progress,
-              )!;
         final interactive = widget.visible && p >= .5;
         return SizedBox.fromSize(
           size: size,
@@ -145,9 +171,7 @@ class _BudState extends State<GlassBud> with SingleTickerProviderStateMixin {
                             opacity: math.min(1.0, p / .12),
                             child: DecoratedBox(
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(
-                                  size.shortestSide / 2,
-                                ),
+                                borderRadius: corners,
                                 boxShadow: accent == null || solid
                                     ? null
                                     : [
@@ -160,23 +184,7 @@ class _BudState extends State<GlassBud> with SingleTickerProviderStateMixin {
                                         ),
                                       ],
                               ),
-                              child: SoftGlass(
-                                material: widget.material,
-                                tint: tint,
-                                radius: size.shortestSide / 2,
-                                shadow: accent == null,
-                                child: Opacity(
-                                  opacity: t * t * (3 - 2 * t),
-                                  child: ImageFiltered(
-                                    enabled: blur > .05 && !solid,
-                                    imageFilter: ui.ImageFilter.blur(
-                                      sigmaX: blur,
-                                      sigmaY: blur,
-                                    ),
-                                    child: child!,
-                                  ),
-                                ),
-                              ),
+                              child: child,
                             ),
                           ),
                         ),
@@ -189,7 +197,7 @@ class _BudState extends State<GlassBud> with SingleTickerProviderStateMixin {
                 GlassMelt(
                   first: body,
                   second: dock,
-                  firstTint: tint,
+                  firstTint: color.transform(progress)!,
                   secondTint: base,
                 ),
             ],

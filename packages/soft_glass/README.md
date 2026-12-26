@@ -1,6 +1,6 @@
 # Soft Glass
 
-参考 [SoftGlass](https://github.com/HaoZai000/SoftGlass) 重写的 Flutter 背景滤镜。实时滤镜在 Impeller 上使用片段着色器采样、折射和照明，其他后端自动使用模糊。各后端共用沿连续圆角绘制的边缘高光。`rim` 控制高光，`edgeThickness` 调节边缘宽度。可在首帧前调用 `await SoftGlass.preload()`。
+参考 [SoftGlass](https://github.com/HaoZai000/SoftGlass) 重写的 Flutter 背景滤镜。实时滤镜在 Impeller 上使用片段着色器采样、折射和照明，其他后端自动使用模糊。柔光和液态两档沿连续圆角绘制边缘高光。`rim` 控制高光，`edgeThickness` 调节边缘宽度。可在首帧前调用 `await SoftGlass.preload()`。
 
 ```yaml
 dependencies:
@@ -18,7 +18,14 @@ import 'package:soft_glass/soft_glass.dart';
 return const SoftGlass(radius: 28, blur: 14, refraction: 9, child: SizedBox(width: 180, height: 56));
 ```
 
-`GlassMaterial.frost` 仅模糊底层，`GlassMaterial.solid` 绘制实色。切换材质时输入框可保留草稿。
+| 材质 | 效果 |
+| --- | --- |
+| `GlassMaterial.soft` | 沿圆角法线折射，默认柔光 |
+| `GlassMaterial.liquid` | 更窄的透镜边缘和更大位移，悬浮控件的模糊较轻 |
+| `GlassMaterial.frost` | 仅模糊底层，关闭折射和边光 |
+| `GlassMaterial.solid` | 绘制实色，关闭背景滤镜 |
+
+切换材质时输入框保留草稿。日程卡可用 `card: true` 配合 `refraction: 5`，使用较短的透镜、单独的明暗调色，并保留设定的背景模糊半径。
 
 多张卡片共用静态壁纸时，用 `GlassBackdrop` 包住背景与前景，在卡片上设置 `useSharedBackdrop: true` 并保持两处 `blur` 相同。滚动和翻页自动对齐，额外的平移或缩放动画传给 `motion`。背景加载完成、裁剪或换图后更新 `revision`，播放动图时设 `enabled: false`。需要折射下方内容的浮层保留默认实时滤镜。
 

@@ -9,6 +9,7 @@ uniform vec2 pointer;
 uniform float highlight;
 uniform float edgeThickness;
 uniform float rimEnabled;
+uniform float liquidHeight;
 out vec4 fragColor;
 
 vec4 sampleAt(vec2 position) {

@@ -38,6 +38,23 @@ void main() {
     ),
   );
   final label = find.text('Now');
+  testWidgets('the liquid lens stays mounted across changing spring frames', (
+    t,
+  ) async {
+    await t.pumpWidget(page(false, material: GlassMaterial.liquid));
+    await t.pumpWidget(page(true, material: GlassMaterial.liquid));
+    await t.pump(const Duration(milliseconds: 65));
+    final lens = find.byType(SoftGlass);
+    final first = t.widget<SoftGlass>(lens);
+    final initial = t.getCenter(label);
+    await t.pump(const Duration(milliseconds: 110));
+    expect(t.widget<SoftGlass>(lens), same(first));
+    expect(t.getCenter(label).dy, lessThan(initial.dy));
+    await t.pumpAndSettle();
+    expect(t.widget<SoftGlass>(lens), same(first));
+    await t.pumpWidget(const SizedBox());
+  });
+
   for (final source in AxisDirection.values) {
     testWidgets(
       'bud grows from $source, settles at rest and ignores taps during exit',

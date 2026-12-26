@@ -23,7 +23,22 @@ Future<ui.FragmentProgram> _programFromAsset(String asset) async {
   }
 }
 
-enum GlassMaterial { soft, frost, solid }
+enum GlassMaterial {
+  soft,
+  frost,
+  solid,
+  liquid;
+
+  bool get refracts => this == soft || this == liquid;
+
+  /// The liquid preset uses 4/8/12/20 dp for the usual 6/12/16/24 dp
+  /// floating surfaces. A card keeps the wallpaper's explicit blur.
+  double blurFor(double radius) => switch (this) {
+    solid => 0,
+    liquid => radius - math.min(4.0, radius / 3),
+    _ => radius,
+  };
+}
 
 /// Samples the actual layer behind the child. Shaders are shared by program,
 /// never by instance: two surfaces may have different optical parameters.
@@ -36,6 +51,7 @@ class SoftGlass extends StatefulWidget {
     this.refraction = 8,
     this.edgeThickness = 1,
     this.rim = true,
+    this.card = false,
     this.tint,
     this.useSharedBackdrop = false,
     this.shadow = true,
@@ -54,6 +70,9 @@ class SoftGlass extends StatefulWidget {
 
   /// Directional specular light and the painted edge share this switch.
   final bool rim;
+
+  /// Cards use a shorter lens, a softer rim and an explicit background blur.
+  final bool card;
   final Color? tint;
 
   /// Sample the nearest [GlassBackdrop] with a matching blur when available.
@@ -78,31 +97,54 @@ class SoftGlass extends StatefulWidget {
   State<SoftGlass> createState() => _GlassState();
 }
 
+// Keep cards visible over black without painting a white border. One color
+// transform serves live backdrops, cached textures and engines without
+// runtime image filters. The liquid preset leaves more of the source intact.
+final _softCard = _tone(1.8, .92, 29);
+final _liquidCard = _tone(1.2, .97, 9);
+
+ui.ColorFilter _tone(double saturation, double contrast, double lift) {
+  const luma = [.2126, .7152, .0722];
+  return ui.ColorFilter.matrix([
+    for (var row = 0; row < 3; row++) ...[
+      for (var column = 0; column < 3; column++)
+        (row == column ? saturation : 0) +
+            (contrast - saturation) * luma[column],
+      0,
+      lift,
+    ],
+    0,
+    0,
+    0,
+    1,
+    0,
+  ]);
+}
+
 class _GlassState extends State<SoftGlass> {
   ui.FragmentShader? shader, sampler;
   _Texture? sampled;
 
   ui.FragmentShader? _selectLens(_Texture? source) {
+    final enabled = widget.material.refracts && widget.refraction > 0;
+    if (!enabled) source = null;
     if (sampled != source) {
       sampled = source;
       sampler?.dispose();
       sampler = source?.program?.fragmentShader();
       if (source != null) sampler?.setImageSampler(0, source.image);
     }
-    return source == null ? shader : sampler;
+    if (!enabled || source != null) return sampler;
+    return shader ??= SoftGlass._ready?.fragmentShader();
   }
 
   Offset? pointer;
   @override
   void initState() {
     super.initState();
-    final ready = SoftGlass._ready;
-    if (ready != null) {
-      shader = ready.fragmentShader();
-      return;
-    }
+    if (SoftGlass._ready != null) return;
     SoftGlass.preload().then((p) {
-      if (mounted && p != null) setState(() => shader = p.fragmentShader());
+      if (mounted && p != null && widget.material.refracts) setState(() {});
     });
   }
 
@@ -114,11 +156,6 @@ class _GlassState extends State<SoftGlass> {
   }
 
   void update(Offset? position) {
-    if (!widget.trackPointer ||
-        !mounted ||
-        widget.material == GlassMaterial.solid) {
-      return;
-    }
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.hasSize || box.size.isEmpty) return;
     setState(
@@ -131,56 +168,67 @@ class _GlassState extends State<SoftGlass> {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final solid = widget.material == GlassMaterial.solid;
+    final mode = widget.material;
+    final solid = mode == GlassMaterial.solid;
+    final liquid = mode == GlassMaterial.liquid;
+    final rim = mode.refracts && widget.rim;
     final tint =
         widget.tint ??
         (dark ? const Color(0xB529292C) : const Color(0xA8FFFFFF));
     final baseColor = solid
         ? Color.alphaBlend(tint, Theme.of(context).colorScheme.surface)
         : tint;
-    final focus = !solid && widget.trackPointer ? pointer : null;
+    final focus = mode.refracts && widget.trackPointer ? pointer : null;
     final borderRadius = widget.roundBottom
         ? BorderRadius.circular(widget.radius)
         : BorderRadius.vertical(top: Radius.circular(widget.radius));
     final shape = RoundedSuperellipseBorder(borderRadius: borderRadius);
-    final blur = widget.blur;
+    final blur = widget.card || widget.useSharedBackdrop
+        ? widget.blur
+        : mode.blurFor(widget.blur);
     final texture = !solid && widget.useSharedBackdrop
         ? _SharedBackdrop.of(context, blur)
         : null;
     final lens = _selectLens(texture);
     final dpr = texture == null ? MediaQuery.devicePixelRatioOf(context) : 1.0;
     ui.ImageFilter? optics;
-    final refract =
-        widget.material == GlassMaterial.soft &&
-        lens != null &&
-        widget.refraction > 0;
+    final tone = widget.card && !solid
+        ? (liquid ? _liquidCard : _softCard)
+        : null;
     // A zero-sigma filter can be discarded by Impeller on GLES, leaving
     // the lens with an empty texture. Use a subpixel pass only for lenses.
-    final samplingBlur = refract && blur < .05 ? .05 : blur;
-    final backdrop = ui.ImageFilter.blur(
+    final samplingBlur = lens != null && blur < .05 ? .05 : blur;
+    final frost = ui.ImageFilter.blur(
       sigmaX: samplingBlur,
       sigmaY: samplingBlur,
       tileMode: TileMode.clamp,
     );
-    if (refract) {
+    final backdrop = tone != null && texture == null
+        ? ui.ImageFilter.compose(outer: tone, inner: frost)
+        : frost;
+    if (lens != null) {
+      final band = widget.card ? 5.0 : 10.0;
+      final amount = widget.card ? 25.0 / 5 : 42.0 / 8;
       lens
         ..setFloat(2, widget.radius * dpr)
-        ..setFloat(3, widget.refraction * dpr)
+        ..setFloat(3, widget.refraction * dpr * (liquid ? amount : 1))
         ..setFloat(4, blur * .16 * dpr)
         ..setFloat(5, focus?.dx ?? .5)
         ..setFloat(6, focus?.dy ?? .5)
         ..setFloat(7, focus == null ? 0 : 1)
         ..setFloat(8, widget.edgeThickness.clamp(.25, 3.0))
-        ..setFloat(9, widget.rim ? 1 : 0);
+        ..setFloat(9, rim ? (widget.card ? .18 : 1) : 0)
+        ..setFloat(10, liquid ? band * dpr : 0);
       // Keep both layer slots stable while loading the shader so text
       // fields and gesture recognizers retain their state.
       if (texture == null) optics = ui.ImageFilter.shader(lens);
     }
+    final track = mode.refracts && widget.trackPointer;
     return Listener(
-      onPointerDown: (e) => update(e.localPosition),
-      onPointerMove: (e) => update(e.localPosition),
-      onPointerUp: (_) => update(null),
-      onPointerCancel: (_) => update(null),
+      onPointerDown: track ? (e) => update(e.localPosition) : null,
+      onPointerMove: track ? (e) => update(e.localPosition) : null,
+      onPointerUp: track ? (_) => update(null) : null,
+      onPointerCancel: track ? (_) => update(null) : null,
       child: DecoratedBox(
         decoration: ShapeDecoration(
           shape: shape,
@@ -205,7 +253,8 @@ class _GlassState extends State<SoftGlass> {
               enabled: optics != null,
               child: _SampleSurface(
                 texture: texture,
-                shader: refract ? lens : null,
+                shader: lens,
+                tone: tone,
                 child: DecoratedBox(
                   decoration: ShapeDecoration(
                     shape: shape,
@@ -230,12 +279,12 @@ class _GlassState extends State<SoftGlass> {
                           ),
                   ),
                   child: CustomPaint(
-                    foregroundPainter: solid || !widget.rim
+                    foregroundPainter: !rim
                         ? null
                         : _Rim(
                             borderRadius,
                             dark,
-                            widget.material == GlassMaterial.soft,
+                            widget.card,
                             widget.edgeThickness.clamp(.25, 3.0),
                           ),
                     child: widget.child,
@@ -253,17 +302,17 @@ class _GlassState extends State<SoftGlass> {
 /// Directional highlights on the two faces turned towards the light. Paint
 /// over the fill to keep the edge visible on both Skia and Impeller.
 class _Rim extends CustomPainter {
-  const _Rim(this.corners, this.dark, this.soft, this.thickness);
+  const _Rim(this.corners, this.dark, this.card, this.thickness);
   final double thickness;
   final BorderRadius corners;
-  final bool dark, soft;
+  final bool dark, card;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.shortestSide < 4) return;
     final rect = Offset.zero & size;
-    final base = dark ? .32 : .96;
-    final width = (soft ? 1.55 : .8) * thickness;
+    final base = card ? (dark ? .055 : .6) : (dark ? .32 : .96);
+    final width = (card ? .8 : 1.55) * thickness;
     final light = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = width
@@ -286,6 +335,6 @@ class _Rim extends CustomPainter {
   bool shouldRepaint(_Rim oldDelegate) =>
       corners != oldDelegate.corners ||
       dark != oldDelegate.dark ||
-      soft != oldDelegate.soft ||
+      card != oldDelegate.card ||
       thickness != oldDelegate.thickness;
 }

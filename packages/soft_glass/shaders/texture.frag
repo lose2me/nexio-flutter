@@ -9,6 +9,7 @@ uniform vec2 pointer;
 uniform float highlight;
 uniform float edgeThickness;
 uniform float rimEnabled;
+uniform float liquidHeight;
 uniform vec2 start;
 uniform vec2 extent;
 out vec4 fragColor;
