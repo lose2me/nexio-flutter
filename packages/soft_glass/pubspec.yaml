@@ -1,11 +1,11 @@
 name: soft_glass
-version: 0.7.1
+version: 0.8.0
 description: Flutter port of soft_glass controls and effects used by Nexio Schedule.
 repository: https://github.com/lose2me/nexio-flutter/tree/main/packages/soft_glass
 publish_to: none
 environment:
   sdk: '>=3.10.0 <4.0.0'
-  flutter: '>=3.38.0'
+  flutter: '>=3.41.0'
 dependencies:
   flutter:
     sdk: flutter
@@ -16,4 +16,6 @@ flutter:
   shaders:
     - shaders/lens.frag
     - shaders/texture.frag
+    - shaders/card.frag
+    - shaders/downsample.frag
     - shaders/melt.frag

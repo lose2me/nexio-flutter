@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 
 part 'glass_bud.dart';
 part 'glass_backdrop.dart';
+part 'glass_pyramid.dart';
 part 'glass_melt.dart';
 
 // Packages are namespaced in app bundles. Running this package's own
@@ -98,9 +99,9 @@ class SoftGlass extends StatefulWidget {
   State<SoftGlass> createState() => _GlassState();
 }
 
-// Keep cards visible over black without painting a white border. One color
-// transform serves live backdrops, cached textures and engines without
-// runtime image filters. The liquid preset leaves more of the source intact.
+// Keep cards visible over black without painting a white border. Use a matrix
+// for live filters and single textures. Multi-level wallpaper cards use
+// their spatially varying shader instead.
 final _softCard = _tone(1.8, .92, 29);
 final _liquidCard = _tone(1.2, .97, 9);
 
@@ -125,16 +126,30 @@ ui.ColorFilter _tone(double saturation, double contrast, double lift) {
 class _GlassState extends State<SoftGlass> {
   ui.FragmentShader? shader, sampler;
   _Texture? sampled;
+  _GlassPyramid? pyramid;
 
   ui.FragmentShader? _selectLens(_Texture? source, bool sampling) {
+    final layers = widget.card && widget.material.refracts
+        ? source?.pyramid
+        : null;
+    // Turning off refraction keeps the local colour and the broad tint.
     final enabled =
-        sampling && widget.material.refracts && widget.refraction > 0;
+        sampling &&
+        widget.material.refracts &&
+        (widget.refraction > 0 || layers != null);
     if (!enabled) source = null;
-    if (sampled != source) {
+    if (sampled != source || pyramid != layers) {
       sampled = source;
+      pyramid = layers;
       sampler?.dispose();
-      sampler = source?.program?.fragmentShader();
-      if (source != null) sampler?.setImageSampler(0, source.image);
+      sampler = null;
+      if (layers != null) {
+        sampler = layers.program.fragmentShader();
+        layers.bind(sampler!);
+      } else if (source != null) {
+        sampler = source.program?.fragmentShader()
+          ?..setImageSampler(0, source.image, filterQuality: FilterQuality.low);
+      }
     }
     if (!enabled || source != null) return sampler;
     return shader ??= SoftGlass._ready?.fragmentShader();
@@ -196,7 +211,7 @@ class _GlassState extends State<SoftGlass> {
     final lens = _selectLens(texture, sampling);
     final dpr = texture == null ? MediaQuery.devicePixelRatioOf(context) : 1.0;
     ui.ImageFilter? optics;
-    final tone = widget.card && !solid
+    final tone = widget.card && !solid && pyramid == null
         ? (liquid ? _liquidCard : _softCard)
         : null;
     // A zero-sigma filter can be discarded by Impeller on GLES, leaving
@@ -216,7 +231,7 @@ class _GlassState extends State<SoftGlass> {
       lens
         ..setFloat(2, widget.radius * dpr)
         ..setFloat(3, widget.refraction * dpr * (liquid ? amount : 1))
-        ..setFloat(4, blur * .16 * dpr)
+        ..setFloat(4, pyramid?.blend ?? blur * .16 * dpr)
         ..setFloat(5, focus?.dx ?? .5)
         ..setFloat(6, focus?.dy ?? .5)
         ..setFloat(7, focus == null ? 0 : 1)
@@ -225,7 +240,11 @@ class _GlassState extends State<SoftGlass> {
         ..setFloat(10, liquid ? band * dpr : 0);
       // Refract the blurred image in the same backdrop pass. The child
       // stays mounted when the shader finishes loading.
-      if (texture == null) optics = ui.ImageFilter.shader(lens);
+      if (texture == null) {
+        optics = ui.ImageFilter.shader(lens);
+      } else if (pyramid != null) {
+        lens.setFloat(15, MediaQuery.devicePixelRatioOf(context));
+      }
     }
     final track = mode.refracts && widget.trackPointer;
     return Listener(

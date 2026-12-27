@@ -18,6 +18,7 @@ class GlassBackdrop extends StatefulWidget {
     required this.child,
     this.enabled = true,
     this.loading = false,
+    this.usePyramid = false,
     this.blur = 12,
     this.motion,
   }) : assert(blur >= 0);
@@ -25,6 +26,10 @@ class GlassBackdrop extends StatefulWidget {
   final Widget background, child;
   final Object revision;
   final bool enabled;
+
+  /// Use the wallpaper's multi-scale brightness and blur for [SoftGlass.card].
+  /// Ordinary surfaces need only the default single prefiltered texture.
+  final bool usePyramid;
 
   /// Until the first image arrives, paint opted-in tiles without sampling
   /// the empty background. This keeps the content and its gestures mounted.
@@ -61,13 +66,20 @@ class _GlassBackdropState extends State<GlassBackdrop> {
 
   void _refresh(Size area, double density) {
     final revision = widget.enabled && !widget.loading
-        ? (widget.revision, area, density, widget.blur, widget.motion)
+        ? (
+            widget.revision,
+            area,
+            density,
+            widget.blur,
+            widget.motion,
+            widget.usePyramid,
+          )
         : null;
     if (revision == _revision) return;
     _revision = revision;
     _density = density;
     ++_generation;
-    _texture?.image.dispose();
+    _texture?.dispose();
     _texture = null;
     if (_queued || revision == null || area.isEmpty || !area.isFinite) return;
     _queued = true;
@@ -91,30 +103,38 @@ class _GlassBackdropState extends State<GlassBackdrop> {
     double density,
   ) async {
     final sigma = widget.blur;
-    // A blurred surface needs only a fraction of the original pixels. Cap
-    // allocation on very large windows even with a razor-sharp background.
+    final pyramid = widget.usePyramid ? _GlassPyramid.programs : null;
+    // Match the reference wallpaper's maximum edge for card optics. For a
+    // plain blur, sample just enough pixels to represent the chosen sigma.
     final resolution = sigma == 0 ? density : math.max(.75, 3 / sigma);
-    final ratio = math.min(
-      math.min(density, resolution),
-      2048 / box.size.longestSide,
-    );
+    final ratio = pyramid == null
+        ? math.min(math.min(density, resolution), 2048 / box.size.longestSide)
+        : math.min(density, _GlassPyramid.maxEdge / box.size.longestSide);
     final program = GlassBackdrop.preload();
     ui.Image? frame;
     try {
       frame = await box.toImage(pixelRatio: ratio);
+      final lens = await program;
+      final effects = await pyramid;
       if (!mounted || _generation != id) return;
-      if (sigma > .01) {
+      final layers = effects == null
+          ? null
+          : _GlassPyramid.build(frame, sigma * ratio, effects);
+      if (layers != null) {
+        frame.dispose();
+        frame = layers.images.first;
+      } else if (sigma > .01) {
         final original = frame;
         frame = await _blur(original, sigma * ratio);
         original.dispose();
+        if (!mounted || _generation != id) return;
       }
-      final lens = await program;
-      if (!mounted || _generation != id) return;
       final texture = _Texture(
         frame,
         box,
         lens,
         Listenable.merge([_scroll, widget.motion]),
+        layers,
       );
       frame = null;
       setState(() => _texture = texture);
@@ -145,7 +165,7 @@ class _GlassBackdropState extends State<GlassBackdrop> {
   @override
   void dispose() {
     _scroll.dispose();
-    _texture?.image.dispose();
+    _texture?.dispose();
     super.dispose();
   }
 
@@ -199,11 +219,26 @@ class _SharedBackdrop extends InheritedWidget {
 }
 
 class _Texture {
-  const _Texture(this.image, this.anchor, this.program, this.motion);
+  const _Texture(
+    this.image,
+    this.anchor,
+    this.program,
+    this.motion,
+    this.pyramid,
+  );
   final ui.Image image;
   final RenderBox anchor;
   final ui.FragmentProgram? program;
   final Listenable motion;
+  final _GlassPyramid? pyramid;
+
+  void dispose() {
+    if (pyramid case final layers?) {
+      layers.dispose();
+    } else {
+      image.dispose();
+    }
+  }
 }
 
 class _SampleSurface extends SingleChildRenderObjectWidget {

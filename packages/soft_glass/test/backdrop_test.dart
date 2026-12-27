@@ -18,6 +18,7 @@ void main() {
       Widget scene({
         bool enabled = true,
         bool loading = false,
+        bool pyramid = false,
         int revision = 0,
         double width = 240,
       }) => MaterialApp(
@@ -32,6 +33,7 @@ void main() {
                 ),
                 motion: motion,
                 blur: 6,
+                usePyramid: pyramid,
                 enabled: enabled,
                 loading: loading,
                 revision: revision,
@@ -96,7 +98,11 @@ void main() {
       motion.value++;
       await tester.pump();
       await tester.pumpWidget(scene(revision: 1));
-      await tester.pumpWidget(scene(revision: 2, width: 280));
+      await tester.pumpWidget(scene(revision: 2, width: 280, pyramid: true));
+      await ready();
+      expect(motion.observed, isTrue);
+      await tester.pumpWidget(scene(revision: 3, pyramid: true));
+      await tester.pumpWidget(scene(revision: 4));
       await ready();
       expect(find.text('draft'), findsOneWidget);
       await tester.pumpWidget(scene(enabled: false));
