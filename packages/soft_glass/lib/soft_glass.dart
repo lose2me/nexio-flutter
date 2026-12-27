@@ -223,8 +223,8 @@ class _GlassState extends State<SoftGlass> {
         ..setFloat(8, widget.edgeThickness.clamp(.25, 3.0))
         ..setFloat(9, rim ? (widget.card ? .18 : 1) : 0)
         ..setFloat(10, liquid ? band * dpr : 0);
-      // Keep both layer slots stable while loading the shader so text
-      // fields and gesture recognizers retain their state.
+      // Refract the blurred image in the same backdrop pass. The child
+      // stays mounted when the shader finishes loading.
       if (texture == null) optics = ui.ImageFilter.shader(lens);
     }
     final track = mode.refracts && widget.trackPointer;
@@ -251,48 +251,43 @@ class _GlassState extends State<SoftGlass> {
           borderRadius: borderRadius,
           child: BackdropFilter(
             enabled: sampling && texture == null,
-            filter: backdrop,
-            child: BackdropFilter(
-              filter: optics ?? backdrop,
-              enabled: optics != null,
-              child: _SampleSurface(
-                texture: texture,
-                shader: lens,
-                tone: tone,
-                child: DecoratedBox(
-                  decoration: ShapeDecoration(
-                    shape: shape,
-                    // ShapeDecoration accepts a color or a gradient. Blend the
-                    // highlight into the actual tint, including its alpha.
-                    color: focus == null ? baseColor : null,
-                    gradient: focus == null
-                        ? null
-                        : RadialGradient(
-                            center: Alignment(
-                              focus.dx * 2 - 1,
-                              focus.dy * 2 - 1,
-                            ),
-                            radius: 1.3,
-                            colors: [
-                              Color.alphaBlend(
-                                const Color(0x35FFFFFF),
-                                baseColor,
-                              ),
+            filter: optics == null
+                ? backdrop
+                : ui.ImageFilter.compose(outer: optics, inner: backdrop),
+            child: _SampleSurface(
+              texture: texture,
+              shader: lens,
+              tone: tone,
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  shape: shape,
+                  // ShapeDecoration accepts a color or a gradient. Blend the
+                  // highlight into the actual tint, including its alpha.
+                  color: focus == null ? baseColor : null,
+                  gradient: focus == null
+                      ? null
+                      : RadialGradient(
+                          center: Alignment(focus.dx * 2 - 1, focus.dy * 2 - 1),
+                          radius: 1.3,
+                          colors: [
+                            Color.alphaBlend(
+                              const Color(0x35FFFFFF),
                               baseColor,
-                            ],
-                          ),
-                  ),
-                  child: CustomPaint(
-                    foregroundPainter: !rim
-                        ? null
-                        : _Rim(
-                            borderRadius,
-                            dark,
-                            widget.card,
-                            widget.edgeThickness.clamp(.25, 3.0),
-                          ),
-                    child: widget.child,
-                  ),
+                            ),
+                            baseColor,
+                          ],
+                        ),
+                ),
+                child: CustomPaint(
+                  foregroundPainter: !rim
+                      ? null
+                      : _Rim(
+                          borderRadius,
+                          dark,
+                          widget.card,
+                          widget.edgeThickness.clamp(.25, 3.0),
+                        ),
+                  child: widget.child,
                 ),
               ),
             ),

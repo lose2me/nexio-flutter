@@ -18,7 +18,7 @@ void main() {
   });
 
   testWidgets(
-    'switching filters preserves a draft and disables both passes for solid fill',
+    'one live filter keeps the draft mounted and turns off for solid fill',
     (tester) async {
       Widget page(GlassMaterial material) => MaterialApp(
         home: Scaffold(
@@ -35,17 +35,10 @@ void main() {
       ]) {
         await tester.pumpWidget(page(mode));
         expect(find.text('draft'), findsOneWidget);
-        final layers = tester.widgetList<BackdropFilter>(
+        final layer = tester.widget<BackdropFilter>(
           find.byType(BackdropFilter),
         );
-        expect(
-          layers.where((layer) => layer.enabled).length,
-          mode == GlassMaterial.solid
-              ? 0
-              : mode == GlassMaterial.frost
-              ? 1
-              : inInclusiveRange(1, 2),
-        );
+        expect(layer.enabled, mode != GlassMaterial.solid);
       }
       await tester.pumpWidget(const SizedBox());
     },
