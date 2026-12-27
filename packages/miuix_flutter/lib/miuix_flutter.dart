@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart'
+    show ImageFilterConfig, ImageFilterContext;
 
 part 'slider.dart';
 part 'switch.dart';

@@ -172,33 +172,59 @@ class _BlurState extends State<_BlurPasses> {
     final effect = widget.blur;
     final x = firstPass, y = secondPass;
     if (x == null || y == null) return effect._bands();
-    final density = MediaQuery.devicePixelRatioOf(context);
+    return ClipRect(
+      child: BackdropFilter(
+        filterConfig: _GradientPasses(
+          x,
+          y,
+          effect,
+          MediaQuery.devicePixelRatioOf(context),
+        ),
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
+}
+
+// The shader's size uniform describes the input texture, which can be the
+// entire backing surface. Resolve the visible panel in the paint coordinate
+// space used by the filter, including headers inset from the top of a pane.
+class _GradientPasses implements ImageFilterConfig {
+  const _GradientPasses(this.x, this.y, this.effect, this.density);
+  final ui.FragmentShader x, y;
+  final ProgressiveBlur effect;
+  final double density;
+
+  @override
+  ui.ImageFilter? get filter => null;
+  @override
+  String get debugShortDescription => 'ProgressiveBlur';
+
+  @override
+  ui.ImageFilter resolve(ImageFilterContext context) {
+    final bounds = context.bounds;
     ui.ImageFilter pass(ui.FragmentShader shader, double dx, double dy) {
       shader
         ..setFloat(2, dx)
         ..setFloat(3, dy)
         ..setFloat(4, effect.sigma * density)
         ..setFloat(5, effect.reverse ? 1 : 0)
-        ..setFloat(6, effect.fadeStart);
+        ..setFloat(6, effect.fadeStart)
+        ..setFloat(7, bounds.left * density)
+        ..setFloat(8, bounds.top * density)
+        ..setFloat(9, bounds.width * density)
+        ..setFloat(10, bounds.height * density);
       return ui.ImageFilter.shader(shader);
     }
 
     // Capture the backdrop once. A nonzero subpixel blur keeps GLES from
     // eliding the input texture before the two variable-radius passes.
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ui.ImageFilter.compose(
-          outer: ui.ImageFilter.compose(
-            outer: pass(y, 0, 1),
-            inner: pass(x, 1, 0),
-          ),
-          inner: ui.ImageFilter.blur(
-            sigmaX: .05,
-            sigmaY: .05,
-            tileMode: TileMode.clamp,
-          ),
-        ),
-        child: const SizedBox.expand(),
+    return ui.ImageFilter.compose(
+      outer: ui.ImageFilter.compose(outer: pass(y, 0, 1), inner: pass(x, 1, 0)),
+      inner: ui.ImageFilter.blur(
+        sigmaX: .05,
+        sigmaY: .05,
+        tileMode: TileMode.clamp,
       ),
     );
   }

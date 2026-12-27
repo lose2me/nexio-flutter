@@ -7,14 +7,17 @@ uniform vec2 pass;
 uniform float sigma;
 uniform float reverseFade;
 uniform float fadeStart;
+uniform vec4 panel;
 out vec4 fragColor;
+
+#include "blur_panel.glsl"
 
 vec4 readAt(vec2 p) {
     // Fold outside taps back into this panel, including on split screens.
-    vec2 limit = max(size - 1.0, vec2(1.0));
-    vec2 relative = p - 0.5;
+    vec2 limit = max(panelSize() - 1.0, vec2(1.0));
+    vec2 relative = p - panelOrigin() - 0.5;
     vec2 folded = abs(mod(relative + limit, limit * 2.0) - limit);
-    return texture(source, (folded + 0.5) / size);
+    return texture(source, (panelOrigin() + folded + 0.5) / size);
 }
 
 vec2 rotateTap(vec2 p) {
@@ -50,15 +53,19 @@ vec4 soften(vec2 p, float radius) {
     return color / 11.0;
 }
 
-void main() {
-    vec2 p = FlutterFragCoord().xy;
-    float y = clamp(p.y / size.y, 0.0, 1.0);
+vec4 blurPanel(vec2 p) {
+    float y = (p.y - panelOrigin().y) / panelSize().y;
     float depth = mix(1.0 - y, y, reverseFade);
     float radius = 2.0 * sigma * smoothstep(0.0, 1.0 - fadeStart, depth);
     if (pass.x > 0.5) {
-        fragColor = radius < 0.5 ? readAt(p) : disc(p, radius);
+        return radius < 0.5 ? readAt(p) : disc(p, radius);
     } else {
         float ring = 0.3 * radius;
-        fragColor = ring < 2.5 ? readAt(p) : soften(p, ring);
+        return ring < 2.5 ? readAt(p) : soften(p, ring);
     }
+}
+
+void main() {
+    vec2 point = FlutterFragCoord().xy;
+    fragColor = outsidePanel(point) ? texture(source, point / size) : blurPanel(point);
 }

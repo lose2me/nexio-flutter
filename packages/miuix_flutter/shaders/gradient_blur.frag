@@ -5,21 +5,23 @@ uniform vec2 axis;
 uniform float sigma;
 uniform float reverseFade;
 uniform float fadeStart;
+uniform vec4 panel;
 out vec4 fragColor;
 
+#include "blur_panel.glsl"
+
 vec4 readAt(vec2 point) {
-    // This pass samples the local, clipped output of the previous pass.
-    return texture(source, clamp(point, vec2(0.5), size - 0.5) / size);
+    vec2 uv = clamp(point, panelOrigin() + .5, panelOrigin() + panelSize() - .5);
+    return texture(source, uv / size);
 }
 
-void main() {
-    vec2 pos = FlutterFragCoord().xy;
-    float v = pos.y / size.y;
+vec4 blurPanel(vec2 pos) {
+    float v = (pos.y - panelOrigin().y) / panelSize().y;
     float amount = smoothstep(0.0, 1.0 - fadeStart, mix(1.0 - v, v, reverseFade));
     float width = sigma * amount;
     vec4 center = readAt(pos);
     if (width < 0.32) {
-        fragColor = center;
+        return center;
     } else {
         // A symmetric, normalized separable Gaussian. Bound the number of
         // samples independently of device pixel density and adapt the spacing.
@@ -38,6 +40,11 @@ void main() {
             result += weight * (readAt(pos + delta) + readAt(pos - delta));
             sum += 2.0 * weight;
         }
-        fragColor = result / sum;
+        return result / sum;
     }
+}
+
+void main() {
+    vec2 point = FlutterFragCoord().xy;
+    fragColor = outsidePanel(point) ? texture(source, point / size) : blurPanel(point);
 }

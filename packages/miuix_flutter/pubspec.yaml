@@ -1,11 +1,11 @@
 name: miuix_flutter
-version: 0.8.1
+version: 0.8.2
 description: Flutter port of miuix_flutter controls and effects used by Nexio Schedule.
 repository: https://github.com/lose2me/nexio-flutter/tree/main/packages/miuix_flutter
 publish_to: none
 environment:
   sdk: '>=3.10.0 <4.0.0'
-  flutter: '>=3.38.0'
+  flutter: '>=3.41.0'
 dependencies:
   flutter:
     sdk: flutter
