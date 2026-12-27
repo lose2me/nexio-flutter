@@ -45,7 +45,10 @@ enum GlassMaterial {
 /// Live controls use a broader bevel on the bar than on an icon button.
 enum GlassControl {
   button(60),
-  bar(75);
+  bar(75),
+
+  /// A toolbar button casts its shadow evenly around the lens.
+  toolbar(60);
 
   const GlassControl(this._width);
   final double _width;
@@ -342,7 +345,12 @@ class _GlassState extends State<SoftGlass> {
       onPointerCancel: track ? (_) => update(null) : null,
       child: control != null
           ? CustomPaint(
-              painter: widget.shadow ? _ControlShadow(shape) : null,
+              painter: widget.shadow
+                  ? _ControlShadow(
+                      shape,
+                      centered: control == GlassControl.toolbar,
+                    )
+                  : null,
               child: glass,
             )
           : DecoratedBox(

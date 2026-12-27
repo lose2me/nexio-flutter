@@ -1,14 +1,23 @@
 part of 'soft_glass.dart';
 
-/// The floating bar and its buttons cast the same 24 dp shadow, 4 dp down.
-/// The falloff is constant on the straight section and slightly lighter on
-/// the round ends. Paint it outside the glass without blurring another layer.
+/// Paint the 24 dp shadow outside the glass. Toolbar buttons have a centered
+/// 2 dp spread. The floating bar and its buttons sit 4 dp above their shadow.
 class _ControlShadow extends CustomPainter {
-  const _ControlShadow(this.shape);
+  const _ControlShadow(this.shape, {required this.centered});
 
   final ShapeBorder shape;
+  final bool centered;
   static const _offset = 4.0;
   static const _extent = 34.0;
+  static const _toolbar = [
+    Color(0x0C000000),
+    Color(0x0A000000),
+    Color(0x07000000),
+    Color(0x04000000),
+    Color(0x02000000),
+    Color(0x01000000),
+    Color(0),
+  ];
   static const _caps = [
     Color(0x0E000000),
     Color(0x0B000000),
@@ -31,10 +40,12 @@ class _ControlShadow extends CustomPainter {
     final bounds = Offset.zero & size;
     final mask = shape.getOuterPath(bounds);
     final r = size.height / 2;
-    final y = r + _offset;
+    final offset = Offset(0, centered ? 0 : _offset);
+    final spread = centered ? 2.0 : 0.0;
+    final y = r + offset.dy;
     final end = size.width - r;
-    final reach = r + _extent;
-    final area = bounds.inflate(_extent).shift(const Offset(0, _offset));
+    final reach = r + spread + _extent;
+    final area = bounds.inflate(_extent + spread).shift(offset);
     final paint = Paint();
     canvas.save();
     canvas.clipPath(
@@ -44,20 +55,25 @@ class _ControlShadow extends CustomPainter {
         ..addPath(mask, Offset.zero),
     );
     // Non-capsule controls still use their actual outline.
-    if (end < r || r <= _offset) {
+    if (end < r || r <= _offset || (centered && end != r)) {
       canvas.drawPath(
-        mask.shift(const Offset(0, _offset)),
+        shape.getOuterPath(bounds.inflate(spread)).shift(offset),
         paint
           ..color = const Color(0x1A000000)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14.36),
       );
     } else {
-      final stops = [
-        for (final distance in const [-_offset, 0.0, 6.0, 12.0, 20.0, _extent])
-          (r + distance) / reach,
-      ];
+      final distances = centered
+          ? const [-2.0, 0.0, 4.0, 10.0, 18.0, 26.0, _extent]
+          : const [-_offset, 0.0, 6.0, 12.0, 20.0, _extent];
+      final stops = [for (final d in distances) (r + spread + d) / reach];
       void cap(double x, double left, double right) {
-        paint.shader = ui.Gradient.radial(Offset(x, y), reach, _caps, stops);
+        paint.shader = ui.Gradient.radial(
+          Offset(x, y),
+          reach,
+          centered ? _toolbar : _caps,
+          stops,
+        );
         canvas.drawRect(
           Rect.fromLTRB(left, area.top, right, area.bottom),
           paint,
@@ -83,5 +99,6 @@ class _ControlShadow extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ControlShadow oldDelegate) => shape != oldDelegate.shape;
+  bool shouldRepaint(_ControlShadow oldDelegate) =>
+      shape != oldDelegate.shape || centered != oldDelegate.centered;
 }

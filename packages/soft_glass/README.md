@@ -25,7 +25,7 @@ return const SoftGlass(radius: 28, blur: 14, refraction: 9, child: SizedBox(widt
 | `GlassMaterial.frost` | 仅模糊底层，关闭折射和边光 |
 | `GlassMaterial.solid` | 绘制实色，关闭背景滤镜 |
 
-悬浮导航条用 `SoftGlass(control: GlassControl.bar, child: ...)`，独立图标按钮用 `GlassControl.button`。两者都只在外侧投影，柔光和磨砂默认模糊半径为 6 dp，液态为 4 dp。用 `tint` 调整填充色，`blur` 覆盖半径。
+悬浮导航条用 `SoftGlass(control: GlassControl.bar, child: ...)`，底部独立按钮用 `GlassControl.button`。顶栏圆按钮用 `GlassControl.toolbar`，阴影沿四周均匀扩散。三者都只在外侧投影，柔光和磨砂默认模糊半径为 6 dp，液态为 4 dp。用 `tint` 调整填充色，`blur` 覆盖半径。
 
 实时玻璃在同一个 `BackdropFilter` 中依次应用模糊、调色和折射，只采集一次背景。切换材质时输入框保留草稿。日程卡可用 `card: true` 配合 `refraction: 5`，使用较短的透镜、单独的明暗调色，并保留设定的背景模糊半径。
 

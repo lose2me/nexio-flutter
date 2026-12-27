@@ -10,8 +10,8 @@ enum ProgressiveBlurStyle {
   radial,
 }
 
-/// A fading backdrop for sticky headers. Each clipped band samples its own
-/// part of the page, with sigma increasing toward the opaque edge.
+/// A fading backdrop for sticky headers. Shader filters vary the blur across
+/// a single capture. Other renderers approximate the same curve with bands.
 class ProgressiveBlur extends StatelessWidget {
   const ProgressiveBlur({
     super.key,
@@ -38,6 +38,7 @@ class ProgressiveBlur extends StatelessWidget {
   final bool reverse;
   final Color? color;
   final Widget? child;
+  static final _ready = <ProgressiveBlurStyle, ui.FragmentProgram>{};
   static final _programs =
       <ProgressiveBlurStyle, Future<ui.FragmentProgram?>>{};
   static Future<ui.FragmentProgram?> preload({
@@ -50,7 +51,7 @@ class ProgressiveBlur extends StatelessWidget {
         : 'radial_blur';
     if (!ui.ImageFilter.isShaderFilterSupported) return null;
     try {
-      return await ui.FragmentProgram.fromAsset(
+      return _ready[style] = await ui.FragmentProgram.fromAsset(
         'packages/miuix_flutter/shaders/$shader.frag',
       );
     } catch (_) {
@@ -147,16 +148,24 @@ class _BlurPasses extends StatefulWidget {
 
 class _BlurState extends State<_BlurPasses> {
   ui.FragmentShader? firstPass, secondPass;
+
+  void _bind(ui.FragmentProgram program) {
+    firstPass = program.fragmentShader();
+    secondPass = program.fragmentShader();
+  }
+
   @override
   void initState() {
     super.initState();
-    ProgressiveBlur.preload(style: widget.blur.style).then((program) {
-      if (program != null && mounted) {
-        setState(() {
-          firstPass = program.fragmentShader();
-          secondPass = program.fragmentShader();
-        });
-      }
+    final style = widget.blur.style;
+    // Avoid a frame of banded filters when a page opens after preload.
+    final ready = ProgressiveBlur._ready[style];
+    if (ready != null) {
+      _bind(ready);
+      return;
+    }
+    ProgressiveBlur.preload(style: style).then((program) {
+      if (program != null && mounted) setState(() => _bind(program));
     });
   }
 

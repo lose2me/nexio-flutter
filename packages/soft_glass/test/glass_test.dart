@@ -32,6 +32,36 @@ void main() {
     }
   });
 
+  testWidgets('moving a button between bars invalidates its shadow', (
+    tester,
+  ) async {
+    Future<CustomPainter> shadow(GlassControl control) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: SoftGlass(
+              control: control,
+              child: const SizedBox.square(dimension: 42),
+            ),
+          ),
+        ),
+      );
+      final panel = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.child is ClipRSuperellipse,
+      );
+      return tester.widget<CustomPaint>(panel).painter!;
+    }
+
+    final dock = await shadow(GlassControl.button);
+    final toolbar = await shadow(GlassControl.toolbar);
+    expect(toolbar.shouldRepaint(dock), isTrue);
+    expect(dock.shouldRepaint(toolbar), isTrue);
+    expect(
+      (await shadow(GlassControl.toolbar)).shouldRepaint(toolbar),
+      isFalse,
+    );
+  });
+
   test('liquid and frosted materials have independent optical settings', () {
     const sizes = [6.0, 12.0, 16.0, 24.0];
     expect(sizes.map(GlassMaterial.liquid.blurFor), [4, 8, 12, 20]);
