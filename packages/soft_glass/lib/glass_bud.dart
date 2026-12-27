@@ -21,7 +21,11 @@ class GlassBud extends StatefulWidget {
   final GlassMaterial material;
   final AxisDirection source;
   final Rect? neighbor;
-  final Color? accent, baseTint;
+
+  /// A steady colored button with a fading label. Without an accent the
+  /// neutral capsule also blurs the icon as it emerges.
+  final Color? accent;
+  final Color? baseTint;
 
   @override
   State<GlassBud> createState() => _BudState();
@@ -29,6 +33,12 @@ class GlassBud extends StatefulWidget {
 
 class _BudState extends State<GlassBud> with SingleTickerProviderStateMixin {
   late final motion = AnimationController.unbounded(vsync: this);
+  late final reveal = motion.drive(
+    Animatable<double>.fromCallback((p) {
+      final t = ((p - .5) / .4).clamp(0.0, 1.0);
+      return t * t * (3 - 2 * t);
+    }),
+  );
   bool instant = false;
   @override
   void didChangeDependencies() {
@@ -92,58 +102,54 @@ class _BudState extends State<GlassBud> with SingleTickerProviderStateMixin {
     final dock = widget.neighbor;
     final accent = widget.accent;
     final size = widget.size;
-    final color = ColorTween(
-      begin: base,
-      end:
-          accent?.withValues(
-            alpha: solid
-                ? 1
-                : dark
-                ? .62
-                : .72,
-          ) ??
-          base,
-    );
-    final corners = BorderRadius.circular(size.shortestSide / 2);
-    // Move the live lens as one surface. Only its shadow, tint and label
-    // change during the spring. Rebuilding the backdrop would also reset
-    // its image filters on every frame.
+    final tint =
+        accent?.withValues(
+          alpha: solid
+              ? 1
+              : dark
+              ? .55
+              : .65,
+        ) ??
+        base;
+    // A colored bud scales around the bottom of its 12 dp outer gutters.
+    // Keep both the lens and its tint stable while moving the whole surface.
+    final padding = accent != null ? 24.0 : 0.0;
     return AnimatedBuilder(
       animation: motion,
       child: SoftGlass(
         material: widget.material,
-        tint: Colors.transparent,
+        control: accent == null ? null : GlassControl.button,
+        tint: tint,
         radius: size.shortestSide / 2,
         shadow: accent == null,
-        child: AnimatedBuilder(
-          animation: motion,
-          child: widget.child,
-          builder: (context, child) {
-            final progress = motion.value.clamp(0.0, 1.0);
-            final t = ((progress - .5) / .4).clamp(0.0, 1.0);
-            final blur = 8 * (1 - progress);
-            return ColoredBox(
-              color: color.transform(progress)!,
-              child: Opacity(
-                opacity: t * t * (3 - 2 * t),
-                child: ImageFiltered(
-                  enabled: blur > .05 && !solid,
-                  imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-                  child: child!,
+        child: FadeTransition(
+          opacity: reveal,
+          child: accent != null || solid
+              ? widget.child
+              : AnimatedBuilder(
+                  animation: motion,
+                  child: widget.child,
+                  builder: (context, child) {
+                    final blur = 8 * (1 - motion.value.clamp(0.0, 1.0));
+                    return ImageFiltered(
+                      enabled: blur > .05,
+                      imageFilter: ui.ImageFilter.blur(
+                        sigmaX: blur,
+                        sigmaY: blur,
+                      ),
+                      child: child,
+                    );
+                  },
                 ),
-              ),
-            );
-          },
         ),
       ),
       builder: (context, child) {
         final p = motion.value.clamp(0.0, 1.1);
         if (p == 0) return const SizedBox.shrink();
-        final progress = math.min(p, 1.0);
         final scale = .32 + .68 * p;
         final offset = Offset(
-          direction.dx * (size.width * (1 - scale) + 14 * (1 - p)),
-          direction.dy * (size.height * (1 - scale) + 14 * (1 - p)),
+          direction.dx * ((size.width + padding) * (1 - scale) + 14 * (1 - p)),
+          direction.dy * ((size.height + padding) * (1 - scale) + 14 * (1 - p)),
         );
         final body = Rect.fromCenter(
           center: size.center(Offset.zero) + offset,
@@ -157,35 +163,21 @@ class _BudState extends State<GlassBud> with SingleTickerProviderStateMixin {
             clipBehavior: Clip.none,
             children: [
               Positioned.fill(
-                child: Transform.translate(
-                  offset: offset,
-                  child: Transform.scale(
-                    scale: scale,
-                    child: IgnorePointer(
-                      ignoring: !interactive,
-                      child: ExcludeSemantics(
-                        excluding: !interactive,
-                        child: ExcludeFocus(
+                // Opacity is a repaint boundary. Keep the moving transforms
+                // inside it so the lens observes its current screen position.
+                child: Opacity(
+                  opacity: math.min(1.0, p / .12),
+                  child: Transform.translate(
+                    offset: offset,
+                    child: Transform.scale(
+                      scale: scale,
+                      child: IgnorePointer(
+                        ignoring: !interactive,
+                        child: ExcludeSemantics(
                           excluding: !interactive,
-                          child: Opacity(
-                            opacity: math.min(1.0, p / .12),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                borderRadius: corners,
-                                boxShadow: accent == null || solid
-                                    ? null
-                                    : [
-                                        BoxShadow(
-                                          color: accent.withValues(
-                                            alpha: .4 * progress,
-                                          ),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ],
-                              ),
-                              child: child,
-                            ),
+                          child: ExcludeFocus(
+                            excluding: !interactive,
+                            child: child!,
                           ),
                         ),
                       ),
@@ -197,7 +189,7 @@ class _BudState extends State<GlassBud> with SingleTickerProviderStateMixin {
                 GlassMelt(
                   first: body,
                   second: dock,
-                  firstTint: color.transform(progress)!,
+                  firstTint: tint,
                   secondTint: base,
                 ),
             ],

@@ -13,6 +13,7 @@ void main() {
     bool visible, {
     bool reduced = false,
     bool active = true,
+    Color? accent = Colors.blue,
     AxisDirection source = AxisDirection.down,
     GlassMaterial material = GlassMaterial.soft,
   }) => MaterialApp(
@@ -26,7 +27,7 @@ void main() {
             source: source,
             size: const Size(76, 44),
             neighbor: const Rect.fromLTWH(-72, 56, 152, 56),
-            accent: Colors.blue,
+            accent: accent,
             material: material,
             child: GestureDetector(
               onTap: () => taps++,
@@ -46,13 +47,45 @@ void main() {
     await t.pump(const Duration(milliseconds: 65));
     final lens = find.byType(SoftGlass);
     final first = t.widget<SoftGlass>(lens);
+    expect(first.control, GlassControl.button);
+    expect(first.shadow, isFalse);
+    expect(first.tint, Colors.blue.withValues(alpha: .65));
+    expect(find.byType(ImageFiltered), findsNothing);
     final initial = t.getCenter(label);
+    final body = t.widget<GlassMelt>(find.byType(GlassMelt)).first;
+    final scale = body.height / 44;
+    final p = (scale - .32) / .68;
+    expect(initial.dy - 300, closeTo(68 * (1 - scale) + 14 * (1 - p), .01));
+    expect(label.hitTestable(), findsNothing);
     await t.pump(const Duration(milliseconds: 110));
     expect(t.widget<SoftGlass>(lens), same(first));
     expect(t.getCenter(label).dy, lessThan(initial.dy));
+    expect(find.byType(ImageFiltered), findsNothing);
+    final fade = find.ancestor(
+      of: label,
+      matching: find.byType(FadeTransition),
+    );
+    expect(
+      t.widget<FadeTransition>(fade.first).opacity.value,
+      inExclusiveRange(0, 1),
+    );
     await t.pumpAndSettle();
     expect(t.widget<SoftGlass>(lens), same(first));
     await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('neutral side buds keep their icon blur and resting tint', (
+    t,
+  ) async {
+    await t.pumpWidget(page(true, accent: null, source: AxisDirection.right));
+    await t.pump(const Duration(milliseconds: 145));
+    final id = find.byType(ImageFiltered);
+    expect(t.widget<ImageFiltered>(id).enabled, isTrue);
+    final lens = t.widget<SoftGlass>(find.byType(SoftGlass));
+    expect(lens.control, isNull);
+    expect(lens.shadow, isTrue);
+    await t.pumpAndSettle();
+    expect(t.widget<ImageFiltered>(id).enabled, isFalse);
   });
 
   for (final source in AxisDirection.values) {
@@ -113,10 +146,7 @@ void main() {
       );
       expect(t.getCenter(label), const Offset(400, 300));
       expect(find.byType(GlassMelt), findsNothing);
-      expect(
-        t.widget<ImageFiltered>(find.byType(ImageFiltered)).enabled,
-        isFalse,
-      );
+      expect(find.byType(ImageFiltered), findsNothing);
       await t.pumpWidget(page(false, reduced: true));
       expect(label, findsNothing);
       await t.pumpWidget(page(true));

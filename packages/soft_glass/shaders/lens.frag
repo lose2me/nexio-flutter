@@ -14,16 +14,21 @@ uniform vec4 panel;
 uniform vec4 viewport;
 uniform vec2 control;
 uniform vec4 fill;
+uniform vec2 screenSize;
 out vec4 fragColor;
 
 // Some renderers clip the input to the lens while others pass the entire
 // target. Match local lens geometry to either kind of backing texture.
+bool fullView() {
+    // The blur pass can pad the full-view texture by several texels.
+    // Its fragment coordinates still start at the viewport origin.
+    return all(greaterThanEqual(surface, viewport.zw));
+}
 vec2 lensSize() {
-    return clamp(panel.zw, vec2(1.0), surface);
+    return clamp(fullView() ? screenSize : panel.zw, vec2(1.0), surface);
 }
 vec2 origin() {
-    vec2 pos = all(equal(surface, viewport.zw)) ? viewport.xy : panel.xy;
-    return clamp(pos, vec2(0.0), surface - lensSize());
+    return clamp(fullView() ? viewport.xy : panel.xy, vec2(0.0), surface - lensSize());
 }
 
 vec4 sampleAt(vec2 position) {

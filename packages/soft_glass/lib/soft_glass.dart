@@ -391,18 +391,22 @@ class _LiveLens implements ImageFilterConfig {
     final box = context.bounds;
     // A repaint boundary starts its own paint coordinates. The backdrop can
     // still be the whole view, including the boundary's translation.
-    final origin = (target.findRenderObject()! as RenderBox).localToGlobal(
-      Offset.zero,
+    final render = target.findRenderObject()! as RenderBox;
+    final screen = MatrixUtils.transformRect(
+      render.getTransformTo(null),
+      Offset.zero & render.size,
     );
     shader
       ..setFloat(11, box.left * density)
       ..setFloat(12, box.top * density)
       ..setFloat(13, box.width * density)
       ..setFloat(14, box.height * density)
-      ..setFloat(15, origin.dx * density)
-      ..setFloat(16, origin.dy * density)
+      ..setFloat(15, screen.left * density)
+      ..setFloat(16, screen.top * density)
       ..setFloat(17, view.physicalSize.width)
-      ..setFloat(18, view.physicalSize.height);
+      ..setFloat(18, view.physicalSize.height)
+      ..setFloat(25, screen.width * density)
+      ..setFloat(26, screen.height * density);
     return ui.ImageFilter.compose(
       outer: ui.ImageFilter.shader(shader),
       inner: background,
