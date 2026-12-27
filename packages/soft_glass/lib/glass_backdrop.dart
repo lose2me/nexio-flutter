@@ -5,7 +5,7 @@ part of 'soft_glass.dart';
 /// Give [revision] a new value whenever the background changes, including
 /// when a photo finishes decoding. Disable the cache for animated backgrounds.
 /// The background must fill the available, bounded area. The child stays
-/// mounted while a capture is pending, and uses live filters as a fallback.
+/// mounted while a capture is pending. Failed captures use live filters.
 ///
 /// Descendants opt in with [SoftGlass.useSharedBackdrop]. Their [SoftGlass.blur]
 /// must match [blur]. They sample only the background, never another tile.
@@ -40,6 +40,11 @@ class GlassBackdrop extends StatefulWidget {
   /// ScrollView and PageView movement is observed automatically.
   final Listenable? motion;
 
+  /// Whether the nearest backdrop is waiting for its image or card layers.
+  /// An overlay can skip filtering the temporary background during this time.
+  static bool isLoadingOf(BuildContext context) =>
+      _SharedBackdrop.of(context)?.loading ?? false;
+
   static Future<ui.FragmentProgram?>? _program;
   static Future<ui.FragmentProgram?> preload() => _program ??= _load();
   static Future<ui.FragmentProgram?> _load() async {
@@ -61,10 +66,14 @@ class _GlassBackdropState extends State<GlassBackdrop> {
   _Texture? _texture;
   Object? _revision;
   int _generation = 0;
-  bool _queued = false;
-  double _density = 1;
+  bool _preparing = false;
 
   void _refresh(Size area, double density) {
+    if (widget.loading && widget.usePyramid) {
+      // Load the shaders in parallel with the image decoder.
+      GlassBackdrop.preload().ignore();
+      _GlassPyramid.programs.ignore();
+    }
     final revision = widget.enabled && !widget.loading
         ? (
             widget.revision,
@@ -77,15 +86,23 @@ class _GlassBackdropState extends State<GlassBackdrop> {
         : null;
     if (revision == _revision) return;
     _revision = revision;
-    _density = density;
-    ++_generation;
+    final id = ++_generation;
     _texture?.dispose();
     _texture = null;
-    if (_queued || revision == null || area.isEmpty || !area.isFinite) return;
-    _queued = true;
+    final capture = revision != null && !area.isEmpty && area.isFinite;
+    // Avoid one live backdrop read per card before their shared image arrives.
+    _preparing = capture && widget.usePyramid;
+    if (!capture) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _queued = false;
-      if (!mounted || _revision == null) return;
+      if (!mounted || _generation != id) return;
+      _capture(id, density);
+    });
+  }
+
+  Future<void> _capture(int id, double density) async {
+    ui.Image? frame;
+    _Texture? texture;
+    try {
       final box = _background.currentContext?.findRenderObject();
       if (box is! RenderRepaintBoundary ||
           !box.attached ||
@@ -93,27 +110,20 @@ class _GlassBackdropState extends State<GlassBackdrop> {
           box.size.isEmpty) {
         return;
       }
-      _capture(box, _generation, _density);
-    });
-  }
-
-  Future<void> _capture(
-    RenderRepaintBoundary box,
-    int id,
-    double density,
-  ) async {
-    final sigma = widget.blur;
-    final pyramid = widget.usePyramid ? _GlassPyramid.programs : null;
-    // Match the reference wallpaper's maximum edge for card optics. For a
-    // plain blur, sample just enough pixels to represent the chosen sigma.
-    final resolution = sigma == 0 ? density : math.max(.75, 3 / sigma);
-    final ratio = pyramid == null
-        ? math.min(math.min(density, resolution), 2048 / box.size.longestSide)
-        : math.min(density, _GlassPyramid.maxEdge / box.size.longestSide);
-    final program = GlassBackdrop.preload();
-    ui.Image? frame;
-    try {
-      frame = await box.toImage(pixelRatio: ratio);
+      final sigma = widget.blur;
+      final pyramid = widget.usePyramid ? _GlassPyramid.programs : null;
+      // Match the reference wallpaper's maximum edge for card optics. For a
+      // plain blur, sample just enough pixels to represent the chosen sigma.
+      final resolution = sigma == 0 ? density : math.max(.75, 3 / sigma);
+      final ratio = pyramid == null
+          ? math.min(math.min(density, resolution), 2048 / box.size.longestSide)
+          : math.min(density, _GlassPyramid.maxEdge / box.size.longestSide);
+      final program = GlassBackdrop.preload();
+      // The pyramid accepts a deferred GPU image. Queue its first pass
+      // without waiting for the background to finish on the raster thread.
+      frame = pyramid == null
+          ? await box.toImage(pixelRatio: ratio)
+          : box.toImageSync(pixelRatio: ratio);
       final lens = await program;
       final effects = await pyramid;
       if (!mounted || _generation != id) return;
@@ -129,7 +139,7 @@ class _GlassBackdropState extends State<GlassBackdrop> {
         original.dispose();
         if (!mounted || _generation != id) return;
       }
-      final texture = _Texture(
+      texture = _Texture(
         frame,
         box,
         lens,
@@ -137,11 +147,16 @@ class _GlassBackdropState extends State<GlassBackdrop> {
         layers,
       );
       frame = null;
-      setState(() => _texture = texture);
     } catch (error) {
       debugPrint('SoftGlass: using live backdrop ($error)');
     } finally {
       frame?.dispose();
+      if (mounted && _generation == id) {
+        setState(() {
+          _texture = texture;
+          _preparing = false;
+        });
+      }
     }
   }
 
@@ -180,7 +195,7 @@ class _GlassBackdropState extends State<GlassBackdrop> {
           _SharedBackdrop(
             texture: _texture,
             blur: widget.blur,
-            loading: widget.loading,
+            loading: widget.loading || _preparing,
             child: NotificationListener<ScrollNotification>(
               onNotification: (event) {
                 if (_texture != null && event is ScrollUpdateNotification) {
