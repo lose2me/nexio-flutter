@@ -3,41 +3,52 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
-  testWidgets('an interrupted card gives its slot back as the spring lands', (
-    t,
-  ) async {
-    final key = GlobalKey<NavigatorState>();
-    await t.pumpWidget(
-      WidgetsApp(
-        navigatorKey: key,
-        color: const Color(0xff999999),
-        onGenerateRoute: (_) => PageRouteBuilder<void>(
+  for (final short in [false, true]) {
+    testWidgets(
+      'an interrupted card lands at the same time (short return: $short)',
+      (t) async {
+        final key = GlobalKey<NavigatorState>();
+        await t.pumpWidget(
+          WidgetsApp(
+            navigatorKey: key,
+            color: const Color(0xff999999),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+        );
+        const opening = Duration(milliseconds: 500);
+        final route = PageRouteBuilder<void>(
+          opaque: false,
+          transitionDuration: opening,
+          reverseTransitionDuration: short
+              ? NexioCardMotion.returnDuration(opening)
+              : opening,
           pageBuilder: (_, _, _) => const SizedBox.shrink(),
-        ),
-      ),
+        );
+        key.currentState!.push(route);
+        final motion = NexioCardMotion(route);
+        var finished = false;
+        motion.completed.then((_) => finished = true);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+        expect(motion.sourceOpacity.value, 0);
+        key.currentState!.pop();
+        await t.pump();
+        expect(motion.overlayOpacity.value, 1);
+        await t.pump(const Duration(milliseconds: 110));
+        expect(motion.flight.value, closeTo(.38, .001));
+        expect(motion.sourceOpacity.value, inExclusiveRange(0, 1));
+        expect(finished, isFalse);
+        await t.pump(const Duration(milliseconds: 30));
+        expect(motion.sourceOpacity.value, 1);
+        expect(motion.overlayOpacity.value, 0);
+        await t.pump();
+        expect(finished, short);
+        await t.pumpAndSettle();
+      },
     );
-    final route = PageRouteBuilder<void>(
-      opaque: false,
-      transitionDuration: const Duration(milliseconds: 500),
-      reverseTransitionDuration: const Duration(milliseconds: 500),
-      pageBuilder: (_, _, _) => const SizedBox.shrink(),
-    );
-    key.currentState!.push(route);
-    final motion = NexioCardMotion(route);
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 300));
-    expect(motion.sourceOpacity.value, 0);
-    key.currentState!.pop();
-    await t.pump();
-    expect(motion.overlayOpacity.value, 1);
-    await t.pump(const Duration(milliseconds: 110));
-    expect(motion.sourceOpacity.value, inExclusiveRange(0, 1));
-    await t.pump(const Duration(milliseconds: 30));
-    expect(motion.sourceOpacity.value, 1);
-    expect(motion.overlayOpacity.value, 0);
-    expect(route.animation!.status, AnimationStatus.reverse);
-    await t.pumpAndSettle();
-  });
+  }
 
   testWidgets('a modal keeps one mirrored page and releases it on removal', (
     t,

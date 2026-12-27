@@ -12,17 +12,32 @@ class NexioCardMotion {
 
     animation.addStatusListener(trackTurn);
     completed.whenComplete(() => animation.removeStatusListener(trackTurn));
-    // The return spring reaches the anchor about 42% into its trajectory.
-    // Sample from the actual reversal, even before the card has fully opened.
-    _clock = animation.drive(
-      Animatable<double>.fromCallback(
-        (value) => animation.status == AnimationStatus.reverse
-            ? math.max(0.0, turn - (turn - value) / .42)
-            : value,
-      ),
-    );
+    // The spring reaches the slot before its mathematical tail ends. Keep
+    // its speed and the opacity handoff independent of route disposal time.
+    final opening = route.transitionDuration.inMicroseconds;
+    final ratio = opening == 0
+        ? 1.0
+        : route.reverseTransitionDuration.inMicroseconds / opening;
+    Animation<double> returning(double scale) => scale == 1
+        ? animation
+        : animation.drive(
+            Animatable<double>.fromCallback(
+              (value) => animation.status == AnimationStatus.reverse
+                  ? math.max(0.0, turn - (turn - value) * scale)
+                  : value,
+            ),
+          );
+    flight = returning(ratio);
+    _clock = returning(ratio / _landing);
   }
 
+  static const _landing = .42;
+
+  /// End the route when the card is back in its slot. Pass [flight] to
+  /// [NexioMorphTransition] so a shorter return keeps the same spring.
+  static Duration returnDuration(Duration opening) => opening * _landing;
+
+  late final Animation<double> flight;
   final Future<void> completed;
   late final Animation<double> _clock;
   static const _handoff = .16;
