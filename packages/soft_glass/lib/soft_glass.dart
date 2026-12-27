@@ -210,7 +210,6 @@ class _GlassState extends State<SoftGlass> {
     final texture = sampling && shared?.blur == blur ? shared?.texture : null;
     final lens = _selectLens(texture, sampling);
     final dpr = texture == null ? MediaQuery.devicePixelRatioOf(context) : 1.0;
-    ui.ImageFilter? optics;
     final tone = widget.card && !solid && pyramid == null
         ? (liquid ? _liquidCard : _softCard)
         : null;
@@ -238,11 +237,7 @@ class _GlassState extends State<SoftGlass> {
         ..setFloat(8, widget.edgeThickness.clamp(.25, 3.0))
         ..setFloat(9, rim ? (widget.card ? .18 : 1) : 0)
         ..setFloat(10, liquid ? band * dpr : 0);
-      // Refract the blurred image in the same backdrop pass. The child
-      // stays mounted when the shader finishes loading.
-      if (texture == null) {
-        optics = ui.ImageFilter.shader(lens);
-      } else if (pyramid != null) {
+      if (pyramid != null) {
         lens.setFloat(15, MediaQuery.devicePixelRatioOf(context));
       }
     }
@@ -270,9 +265,9 @@ class _GlassState extends State<SoftGlass> {
           borderRadius: borderRadius,
           child: BackdropFilter(
             enabled: sampling && texture == null,
-            filter: optics == null
-                ? backdrop
-                : ui.ImageFilter.compose(outer: optics, inner: backdrop),
+            filterConfig: texture == null && lens != null
+                ? _LiveLens(lens, backdrop, dpr)
+                : ImageFilterConfig(backdrop),
             child: _SampleSurface(
               texture: texture,
               shader: lens,
@@ -313,6 +308,34 @@ class _GlassState extends State<SoftGlass> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Live controls can occupy a small part of the texture supplied to a
+/// backdrop filter. Locate their lens at paint time, after layout.
+class _LiveLens implements ImageFilterConfig {
+  const _LiveLens(this.shader, this.background, this.density);
+  final ui.FragmentShader shader;
+  final ui.ImageFilter background;
+  final double density;
+
+  @override
+  ui.ImageFilter? get filter => null;
+  @override
+  String get debugShortDescription => 'SoftGlass';
+
+  @override
+  ui.ImageFilter resolve(ImageFilterContext context) {
+    final box = context.bounds;
+    shader
+      ..setFloat(11, box.left * density)
+      ..setFloat(12, box.top * density)
+      ..setFloat(13, box.width * density)
+      ..setFloat(14, box.height * density);
+    return ui.ImageFilter.compose(
+      outer: ui.ImageFilter.shader(shader),
+      inner: background,
     );
   }
 }

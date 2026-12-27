@@ -20,3 +20,7 @@ vec4 sampleAt(vec2 position) {
 }
 
 #include "lens.glsl"
+
+void main() {
+    fragColor = drawLens(FlutterFragCoord().xy, size);
+}

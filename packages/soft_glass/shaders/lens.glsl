@@ -14,8 +14,7 @@ vec2 displacement(vec2 local, vec2 n, float t) {
     return -bent.xy * depth;
 }
 
-void main() {
-    vec2 p = FlutterFragCoord().xy;
+vec4 drawLens(vec2 p, vec2 size) {
     vec2 halfSize = size * 0.5;
     float halfSide = min(halfSize.x, halfSize.y);
     float r = min(radius, halfSide);
@@ -47,5 +46,5 @@ void main() {
     }
     float light = 1.0 - smoothstep(0.0, max(halfSize.x, halfSize.y), distance(p, pointer*size));
     color.rgb = mix(color.rgb, vec3(color.a), .45*rim + .22*light*highlight);
-    fragColor = color;
+    return color;
 }
