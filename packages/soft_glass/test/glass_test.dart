@@ -74,6 +74,22 @@ void main() {
     ]);
   });
 
+  test('the menu adds eight blur steps to the active material', () {
+    for (final material in GlassMaterial.values) {
+      double radius(double value) => SoftGlass(
+        material: material,
+        control: GlassControl.menu,
+        menuProgress: value,
+        child: const SizedBox(),
+      ).effectiveBlur;
+      final base = material.blurFor(6);
+      expect(radius(0), base);
+      expect(radius(.03), base);
+      expect(radius(.5), base == 0 ? 0 : base + 3);
+      expect(radius(1), base == 0 ? 0 : base + 6);
+    }
+  });
+
   testWidgets(
     'one live filter keeps the draft mounted and turns off for solid fill',
     (tester) async {

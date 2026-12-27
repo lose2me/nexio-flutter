@@ -25,6 +25,15 @@ class NexioMenuGroup {
   final List<NexioMenuItem> choices;
 }
 
+/// The panel keeps its final text layout while its visible bounds change.
+abstract interface class NexioMenuPanel implements Widget {
+  /// Zero at the trigger, one at the full panel size.
+  double get progress;
+}
+
+typedef NexioMenuSurfaceBuilder =
+    Widget Function(BuildContext context, double radius, NexioMenuPanel panel);
+
 /// A panel expands out of [child]. Supply a [surfaceBuilder] to draw a glass
 /// or custom surface. Its child must be clipped to the specified radius.
 class NexioMorphMenu extends StatefulWidget {
@@ -53,8 +62,7 @@ class NexioMorphMenu extends StatefulWidget {
   final String? description;
   final NexioMenuGroup? group;
   final MenuController? controller;
-  final Widget Function(BuildContext context, double radius, Widget child)?
-  surfaceBuilder;
+  final NexioMenuSurfaceBuilder? surfaceBuilder;
   final bool haptics;
   final double width;
 
@@ -88,10 +96,13 @@ class _MorphMenuState extends State<NexioMorphMenu>
   late final origin = _driver();
   late final layer = _driver();
   final rows = <(bool, int), GlobalKey>{};
+  final panels = <bool, _MenuSlide>{};
   bool closing = false, expanded = false;
   bool get reduce => MediaQuery.disableAnimationsOf(context);
   (bool, int)? hover;
   Timer? hoverTimer;
+  double hoverY = 0;
+  bool waitingForRow = false;
 
   @override
   void dispose() {
@@ -143,10 +154,9 @@ class _MorphMenuState extends State<NexioMorphMenu>
 
   void _hide(VoidCallback hide) {
     if (closing) return;
-    hoverTimer?.cancel();
+    _cancelSlide();
     closing = true;
     expanded = false;
-    hover = null;
     _spring(layer, 0, .95, 900);
     _spring(origin, 0, .9, 620);
     _spring(
@@ -162,11 +172,11 @@ class _MorphMenuState extends State<NexioMorphMenu>
 
   void _toggleLayer() {
     if (closing) return;
+    hoverTimer?.cancel();
     if (widget.haptics) HapticFeedback.selectionClick();
-    setState(() {
-      expanded = !expanded;
-      hover = null;
-    });
+    _mark(null);
+    panels[expanded]?.release();
+    setState(() => expanded = !expanded);
     _spring(layer, expanded ? 1 : 0, expanded ? .72 : .9, expanded ? 380 : 620);
   }
 
@@ -178,8 +188,9 @@ class _MorphMenuState extends State<NexioMorphMenu>
     }
   }
 
-  void _activate(int index) {
-    if (closing) return;
+  void _activate(bool second, int index) {
+    // A held header can change layers before its original tap ends.
+    if (closing || second != expanded) return;
     if (index < 0) return _toggleLayer();
     final items = expanded ? widget.group?.choices : widget.items;
     if (items == null || index >= items.length) return;
@@ -187,8 +198,19 @@ class _MorphMenuState extends State<NexioMorphMenu>
     items[index].onTap();
   }
 
-  void _drag(Offset point) {
-    if (closing || !menu.isOpen) return;
+  void _mark((bool, int)? next) {
+    if (hover == next) return;
+    hover = next;
+    final panel = panels[expanded]!;
+    final row = next == null
+        ? null
+        : rows[next]!.currentContext!.findRenderObject()! as RenderBox;
+    panel.highlight(row);
+    if (row != null && widget.haptics) HapticFeedback.selectionClick();
+  }
+
+  void _drag(Offset point, {bool inPanel = false}) {
+    if (closing || !menu.isOpen || size.value < .98) return;
     (bool, int)? hit;
     for (final row in rows.entries) {
       if (row.key.$1 != expanded) continue;
@@ -196,8 +218,10 @@ class _MorphMenuState extends State<NexioMorphMenu>
       if (box is RenderBox &&
           box.hasSize &&
           (Offset.zero & box.size).contains(box.globalToLocal(point))) {
-        // A scroll view lays out rows outside its viewport. A long press is
-        // tracked by the trigger and must not select those invisible rows.
+        final scroll = Scrollable.of(row.value.currentContext!).position;
+        // A panel that overflows uses its normal scroll gesture. A long
+        // press from the trigger can still reach rows inside its viewport.
+        if (inPanel && scroll.maxScrollExtent > scroll.minScrollExtent) return;
         final RenderObject? viewport = RenderAbstractViewport.maybeOf(box);
         if (viewport is RenderBox &&
             !(Offset.zero & viewport.size).contains(
@@ -209,19 +233,35 @@ class _MorphMenuState extends State<NexioMorphMenu>
         break;
       }
     }
-    if (hover == hit) return;
-    if (hit != null && widget.haptics) HapticFeedback.selectionClick();
+    final panel = panels[expanded]!;
+    if (hit != null || panel.dragging) panel.drag(point);
+    if (waitingForRow && hit?.$2 == -1) return;
+    if (hit != null) waitingForRow = false;
+    final changed = hover != hit;
+    if (!changed && (hit?.$2 != -1 || (point.dy - hoverY).abs() < 8)) return;
     hoverTimer?.cancel();
-    if (!expanded && hit?.$2 == -1) {
-      hoverTimer = Timer(const Duration(milliseconds: 500), _toggleLayer);
+    if (hit?.$2 == -1) {
+      hoverY = point.dy;
+      hoverTimer = Timer(const Duration(milliseconds: 500), () {
+        // Do not immediately fold a submenu under the same finger.
+        waitingForRow = true;
+        _toggleLayer();
+      });
     }
-    setState(() => hover = hit);
+    _mark(hit);
+  }
+
+  void _cancelSlide() {
+    hoverTimer?.cancel();
+    waitingForRow = false;
+    panels[expanded]?.release();
+    _mark(null);
   }
 
   void _finish() {
-    hoverTimer?.cancel();
     final index = hover;
-    if (index != null && index.$1 == expanded) _activate(index.$2);
+    _cancelSlide();
+    if (index != null) _activate(index.$1, index.$2);
   }
 
   @override
@@ -240,10 +280,7 @@ class _MorphMenuState extends State<NexioMorphMenu>
         child: GestureDetector(
           onLongPressStart: (_) => controller.open(),
           onLongPressMoveUpdate: (details) => _drag(details.globalPosition),
-          onLongPressCancel: () {
-            hoverTimer?.cancel();
-            if (hover != null) setState(() => hover = null);
-          },
+          onLongPressCancel: _cancelSlide,
           onLongPressEnd: (_) => _finish(),
           child: NexioPress(
             label: widget.label,
@@ -291,11 +328,12 @@ class _MorphMenuState extends State<NexioMorphMenu>
       selected: selected,
       child: NexioPress(
         key: rows.putIfAbsent(key, GlobalKey.new),
-        onTap: () => _activate(index),
+        scale: 1,
+        onTap: () => _activate(second, index),
         child: Container(
           constraints: BoxConstraints(
             minHeight: detail != null
-                ? 64
+                ? 66
                 : widget.keepTriggerVisible
                 ? 41.5
                 : 44,
@@ -303,14 +341,6 @@ class _MorphMenuState extends State<NexioMorphMenu>
           padding: EdgeInsets.symmetric(
             horizontal: 14,
             vertical: widget.keepTriggerVisible ? 10.5 : 7,
-          ),
-          decoration: ShapeDecoration(
-            color: hover == key
-                ? theme.colorScheme.onSurface.withValues(alpha: .085)
-                : Colors.transparent,
-            shape: RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.circular(17),
-            ),
           ),
           child: Row(
             children: [
@@ -323,8 +353,9 @@ class _MorphMenuState extends State<NexioMorphMenu>
                     Text(
                       title,
                       style: TextStyle(
-                        fontSize: widget.keepTriggerVisible ? 15.6 : 16,
-                        height: 1.3,
+                        fontSize: 15.6,
+                        height: widget.keepTriggerVisible ? 1.3 : 23 / 15.6,
+                        letterSpacing: 0,
                         color: titleColor,
                         fontWeight: FontWeight.w500,
                       ),
@@ -336,7 +367,8 @@ class _MorphMenuState extends State<NexioMorphMenu>
                           detail,
                           style: TextStyle(
                             fontSize: 14,
-                            height: 1.35,
+                            height: widget.keepTriggerVisible ? 1.35 : 20 / 14,
+                            letterSpacing: 0,
                             color: detailColor,
                           ),
                         ),
@@ -345,12 +377,19 @@ class _MorphMenuState extends State<NexioMorphMenu>
                 ),
               ),
               if (index == -1)
-                RotationTransition(
-                  turns: Tween(begin: 0.0, end: .25).animate(layer),
-                  child: NexioIcon(
-                    NexioSymbol.chevronForward,
-                    size: 16,
-                    color: detailColor,
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 8),
+                  child: Align(
+                    widthFactor: 10 / 16,
+                    heightFactor: 1,
+                    child: RotationTransition(
+                      turns: Tween(begin: 0.0, end: .25).animate(layer),
+                      child: NexioIcon(
+                        NexioSymbol.chevronForward,
+                        size: 16,
+                        color: detailColor,
+                      ),
+                    ),
                   ),
                 )
               else if (selected == true)
@@ -369,61 +408,73 @@ class _MorphMenuState extends State<NexioMorphMenu>
   Widget _entries(BuildContext context, bool second) {
     final group = widget.group;
     final items = second ? group!.choices : widget.items;
+    final mark = panels.putIfAbsent(second, () => _MenuSlide(this, second));
     return SingleChildScrollView(
       primary: false,
       padding: const EdgeInsets.all(8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (!second && widget.description != null)
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text(
-                widget.description!,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.42,
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: .62),
+      child: CustomPaint(
+        key: mark.key,
+        foregroundPainter: _MenuMarkPainter(mark, Theme.of(context).brightness),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!second && widget.description != null)
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  widget.description!,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.42,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: .62),
+                  ),
                 ),
               ),
-            ),
-          if (group != null)
-            _row(
-              context,
-              second,
-              -1,
-              group.title,
-              group.icon,
-              detail: group.detail,
-            ),
-          if (second)
-            Divider(
-              height: 16,
-              thickness: .6,
-              indent: 12,
-              endIndent: 12,
-              color: Theme.of(
+            if (group != null)
+              AnimatedBuilder(
+                animation: layer,
+                builder: (_, row) => Opacity(
+                  opacity: !second && layer.value > 0 ? 0 : 1,
+                  child: row,
+                ),
+                child: _row(
+                  context,
+                  second,
+                  -1,
+                  group.title,
+                  group.icon,
+                  detail: group.detail,
+                ),
+              ),
+            if (second)
+              Divider(
+                height: 16,
+                thickness: .6,
+                indent: 12,
+                endIndent: 12,
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: .08),
+              ),
+            for (var i = 0; i < items.length; i++)
+              _row(
                 context,
-              ).colorScheme.onSurface.withValues(alpha: .08),
-            ),
-          for (var i = 0; i < items.length; i++)
-            _row(
-              context,
-              second,
-              i,
-              items[i].title,
-              items[i].icon,
-              selected: items[i].selected,
-              detail: items[i].summary,
-            ),
-        ],
+                second,
+                i,
+                items[i].title,
+                items[i].icon,
+                selected: items[i].selected,
+                detail: items[i].summary,
+              ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _surface(BuildContext context, double radius, Widget child) =>
+  Widget _surface(BuildContext context, double radius, NexioMenuPanel child) =>
       widget.surfaceBuilder?.call(context, radius, child) ??
       Material(
         elevation: 8,
@@ -471,10 +522,10 @@ class _MorphMenuState extends State<NexioMorphMenu>
     // screen edge. Only apply the 8dp gutter on the far side of the menu.
     final triggerBounds = safe.isEmpty ? panel : safe;
     final maxWidth = bounds.width;
-    final textSize = MediaQuery.textScalerOf(context).scale(16);
+    final textSize = media.textScaler.scale(15.6);
     final width = math.min(
       maxWidth,
-      widget.width + math.max(0.0, textSize - 16) * 6,
+      widget.width + math.max(0.0, textSize - 15.6) * 6,
     );
     final left = (rtl ? anchor.left : anchor.right - width).clamp(
       bounds.left,
@@ -489,8 +540,8 @@ class _MorphMenuState extends State<NexioMorphMenu>
     final group = widget.group;
     final rows = math.max(widget.items.length, group?.choices.length ?? 0);
     final rowHeight = widget.keepTriggerVisible
-        ? math.max(41.5, media.textScaler.scale(15.6) * 1.3 + 21)
-        : math.max(44.0, textSize * 1.3 + 14);
+        ? math.max(41.5, textSize * 1.3 + 21)
+        : math.max(44.0, textSize * (23 / 15.6) + 14);
     // NexioUI's preference popup measures at most the first eight rows.
     // Include the top inset, with the bottom inset on the last row only.
     final limit = math.min(
@@ -543,13 +594,32 @@ class _MorphMenuState extends State<NexioMorphMenu>
                 bindings: {
                   const SingleActivator(LogicalKeyboardKey.escape): _back,
                 },
-                child: FocusScope(
-                  autofocus: true,
-                  child: AnimatedBuilder(
-                    animation: Listenable.merge([size, origin, layer]),
-                    builder: (context, _) {
-                      return _animatePanels(context, width, upward, main, sub);
-                    },
+                // Once a pan wins the arena, Flutter sends onPanEnd even
+                // on pointer cancellation. Clear the selection first.
+                child: Listener(
+                  onPointerCancel: (_) => _cancelSlide(),
+                  child: GestureDetector(
+                    excludeFromSemantics: true,
+                    dragStartBehavior: DragStartBehavior.down,
+                    onPanDown: (d) => _drag(d.globalPosition, inPanel: true),
+                    onPanUpdate: (d) => _drag(d.globalPosition, inPanel: true),
+                    onPanEnd: (_) => _finish(),
+                    onPanCancel: _cancelSlide,
+                    child: FocusScope(
+                      autofocus: true,
+                      child: AnimatedBuilder(
+                        animation: Listenable.merge([size, origin, layer]),
+                        builder: (context, _) {
+                          return _animatePanels(
+                            context,
+                            width,
+                            upward,
+                            main,
+                            sub,
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -585,11 +655,15 @@ class _MorphMenuState extends State<NexioMorphMenu>
         progress: clamped,
         collapsed: const Size.square(42),
         alignment: Alignment.center,
-        child: Opacity(
-          // The header is redrawn in the overlay. Fade the rear rows so a
-          // translucent second surface doesn't accidentally show both lists.
-          opacity: opacity * (1 - .88 * t.clamp(0.0, 1.0)),
-          child: Transform.scale(scale: contentScale, child: main),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor.withValues(alpha: .32 * t),
+          ),
+          child: Opacity(
+            opacity: opacity,
+            child: Transform.scale(scale: contentScale, child: main),
+          ),
         ),
       ),
     );
@@ -610,7 +684,7 @@ class _MorphMenuState extends State<NexioMorphMenu>
                   child: Transform.scale(
                     alignment: align,
                     scale: 1 - .04 * t,
-                    child: panel,
+                    child: panels[false]!.transform(panel),
                   ),
                 ),
               ),
@@ -628,14 +702,16 @@ class _MorphMenuState extends State<NexioMorphMenu>
                     scale: clamped * math.max(1, t),
                     child: Opacity(
                       opacity: (t * 2).clamp(0.0, 1.0),
-                      child: _surface(
-                        context,
-                        25,
-                        _MenuReveal(
-                          progress: t.clamp(0.0, 1.0),
-                          collapsed: Size(width, 80),
-                          alignment: alignment,
-                          child: sub,
+                      child: panels[true]!.transform(
+                        _surface(
+                          context,
+                          25,
+                          _MenuReveal(
+                            progress: t.clamp(0.0, 1.0),
+                            collapsed: Size(width, 80),
+                            alignment: alignment,
+                            child: sub,
+                          ),
                         ),
                       ),
                     ),
@@ -651,13 +727,15 @@ class _MorphMenuState extends State<NexioMorphMenu>
 
 /// Measure the content at its final width. The animated surface clips it
 /// without reflowing text or changing scroll extents on every frame.
-class _MenuReveal extends SingleChildRenderObjectWidget {
+class _MenuReveal extends SingleChildRenderObjectWidget
+    implements NexioMenuPanel {
   const _MenuReveal({
     required this.progress,
     required this.collapsed,
     required this.alignment,
     required super.child,
   });
+  @override
   final double progress;
   final Size collapsed;
   final Alignment alignment;

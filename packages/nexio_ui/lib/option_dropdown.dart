@@ -29,7 +29,7 @@ class NexioOptionDropdown<T extends Object> extends StatelessWidget {
   final bool haptics;
   final double width;
   final double? maxHeight;
-  final Widget Function(BuildContext, double, Widget)? surfaceBuilder;
+  final NexioMenuSurfaceBuilder? surfaceBuilder;
 
   @override
   Widget build(BuildContext context) => NexioActionDropdown(
@@ -76,7 +76,7 @@ class NexioActionDropdown extends StatelessWidget {
   final bool haptics;
   final double width;
   final double? maxHeight;
-  final Widget Function(BuildContext, double, Widget)? surfaceBuilder;
+  final NexioMenuSurfaceBuilder? surfaceBuilder;
 
   @override
   Widget build(BuildContext context) {

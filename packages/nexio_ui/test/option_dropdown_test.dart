@@ -139,6 +139,10 @@ void main() {
       await gesture.up();
       await t.pumpAndSettle();
       expect(selected, isNull);
+      await t.drag(find.text('Name 5'), const Offset(0, -120));
+      await t.pumpAndSettle();
+      expect(selected, isNull);
+      expect(last.hitTestable(), findsOneWidget);
       await t.ensureVisible(find.text('Name 13'));
       await t.pumpAndSettle();
       await t.tap(find.text('Name 13'));

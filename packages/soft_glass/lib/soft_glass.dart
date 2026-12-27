@@ -48,7 +48,10 @@ enum GlassControl {
   bar(75),
 
   /// A toolbar button casts its shadow evenly around the lens.
-  toolbar(60);
+  toolbar(60),
+
+  /// A centered toolbar button that expands into a wide menu.
+  menu(75);
 
   const GlassControl(this._width);
   final double _width;
@@ -76,6 +79,7 @@ class SoftGlass extends StatefulWidget {
     this.rim = true,
     this.card = false,
     this.control,
+    this.menuProgress = 1,
     this.tint,
     this.useSharedBackdrop = false,
     this.shadow = true,
@@ -84,6 +88,7 @@ class SoftGlass extends StatefulWidget {
     this.roundBottom = true,
   }) : blur = blur ?? (control == null ? 12 : 6),
        assert(control == null || (!card && !useSharedBackdrop)),
+       assert(menuProgress >= 0 && menuProgress <= 1),
        assert(radius >= 0),
        assert(blur == null || blur >= 0),
        assert(refraction >= 0),
@@ -104,6 +109,20 @@ class SoftGlass extends StatefulWidget {
   /// Live floating button or bar. The default blur radius is 6 dp, reduced
   /// to 4 dp for liquid glass. [tint] overrides the final material fill.
   final GlassControl? control;
+
+  /// [GlassControl.menu] opens in eight blur steps. Halfway through the
+  /// animation the button's narrow bevel becomes the panel's wider one.
+  final double menuProgress;
+
+  double get effectiveBlur {
+    if (material == GlassMaterial.solid) return 0;
+    if (card || useSharedBackdrop) return blur;
+    final base = material.blurFor(blur);
+    return control == GlassControl.menu
+        ? base + 6 * (menuProgress * 8).round() / 8
+        : base;
+  }
+
   final Color? tint;
 
   /// Sample the nearest [GlassBackdrop] with a matching blur when available.
@@ -222,7 +241,10 @@ class _GlassState extends State<SoftGlass> {
     final mode = widget.material;
     final solid = mode == GlassMaterial.solid;
     final liquid = mode == GlassMaterial.liquid;
-    final control = widget.control;
+    final control =
+        widget.control == GlassControl.menu && widget.menuProgress < .5
+        ? GlassControl.toolbar
+        : widget.control;
     final rim = widget.rim && (widget.card || mode.refracts);
     final tint =
         widget.tint ??
@@ -233,9 +255,7 @@ class _GlassState extends State<SoftGlass> {
         ? BorderRadius.circular(widget.radius)
         : BorderRadius.vertical(top: Radius.circular(widget.radius));
     final shape = RoundedSuperellipseBorder(borderRadius: borderRadius);
-    final blur = widget.card || widget.useSharedBackdrop
-        ? widget.blur
-        : mode.blurFor(widget.blur);
+    final blur = widget.effectiveBlur;
     final shared = widget.useSharedBackdrop
         ? _SharedBackdrop.of(context)
         : null;
@@ -348,7 +368,9 @@ class _GlassState extends State<SoftGlass> {
               painter: widget.shadow
                   ? _ControlShadow(
                       shape,
-                      centered: control == GlassControl.toolbar,
+                      centered:
+                          control == GlassControl.toolbar ||
+                          control == GlassControl.menu,
                     )
                   : null,
               child: glass,

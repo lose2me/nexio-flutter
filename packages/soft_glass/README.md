@@ -27,6 +27,8 @@ return const SoftGlass(radius: 28, blur: 14, refraction: 9, child: SizedBox(widt
 
 悬浮导航条用 `SoftGlass(control: GlassControl.bar, child: ...)`，底部独立按钮用 `GlassControl.button`。顶栏圆按钮用 `GlassControl.toolbar`，阴影沿四周均匀扩散。三者都只在外侧投影，柔光和磨砂默认模糊半径为 6 dp，液态为 4 dp。用 `tint` 调整填充色，`blur` 覆盖半径。
 
+从顶栏按钮展开的菜单用 `SoftGlass(control: GlassControl.menu, menuProgress: progress, child: panel)`。进度从 0 到 1 时，模糊半径分八步增加 6 dp，展开过半时切换为宽面板的折射边缘。实色菜单始终关闭模糊。
+
 实时玻璃在同一个 `BackdropFilter` 中依次应用模糊、调色和折射，只采集一次背景。切换材质时输入框保留草稿。日程卡可用 `card: true` 配合 `refraction: 5`，使用较短的透镜、单独的明暗调色，并保留设定的背景模糊半径。
 
 多张卡片共用静态壁纸时，用 `GlassBackdrop` 包住背景与前景，在卡片上设置 `useSharedBackdrop: true` 并保持两处 `blur` 相同。滚动和翻页自动对齐，额外的平移或缩放动画传给 `motion`。图片首帧尚未解码时设置 `loading: true`，卡片会保留内容和手势，跳过对空背景的模糊和折射。背景加载完成后取消 `loading`，裁剪或换图后更新 `revision`，播放动图时设 `enabled: false`。需要折射下方内容的浮层保留默认实时滤镜。

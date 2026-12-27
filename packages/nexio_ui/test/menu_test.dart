@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
@@ -81,10 +82,13 @@ void main() {
                     NexioMenuItem("Courses", () => events.add("courses")),
                     NexioMenuItem("Appearance", () => events.add("appearance")),
                   ],
-                  surfaceBuilder: (context, radius, child) => ClipRRect(
-                    key: const ValueKey('surface'),
-                    borderRadius: BorderRadius.circular(radius),
-                    child: child,
+                  surfaceBuilder: (context, radius, child) => RepaintBoundary(
+                    key: const ValueKey('panel-image'),
+                    child: ClipRRect(
+                      key: const ValueKey('surface'),
+                      borderRadius: BorderRadius.circular(radius),
+                      child: child,
+                    ),
                   ),
                   child: const SizedBox.square(
                     key: ValueKey('button'),
@@ -165,14 +169,19 @@ void main() {
   ) async {
     await show(tester);
     final trigger = tester.getRect(button);
+    double progress() =>
+        (tester.widget<ClipRRect>(primary).child! as NexioMenuPanel).progress;
     await tester.tap(button);
     await tester.pump();
     expect(tester.getRect(primary), trigger);
+    expect(progress(), 0);
     await tester.pump(const Duration(milliseconds: 90));
+    expect(progress(), inExclusiveRange(0, 1));
     expect(tester.getSize(primary).width, inExclusiveRange(42, 200));
     final labelSize = tester.getSize(find.text('Change view'));
     await tester.pumpAndSettle();
     expect(tester.getTopRight(primary), trigger.topRight);
+    expect(progress(), 1);
     expect(tester.getSize(primary).width, 200);
     expect(tester.getSize(find.text('Change view')), labelSize);
     await tester.tap(find.text("Change view"));
@@ -256,6 +265,148 @@ void main() {
     await tester.pumpAndSettle();
     expect(events, ['appearance']);
     expect(controller.isOpen, isFalse);
+  });
+  testWidgets('a slide inside an open menu selects on release without a hold', (
+    t,
+  ) async {
+    await show(t);
+    controller.open();
+    await t.pumpAndSettle();
+    final slide = await t.startGesture(t.getCenter(find.text('Courses')));
+    await slide.moveTo(t.getCenter(find.text('Appearance')));
+    await t.pump();
+    expect(events, isEmpty);
+    await slide.up();
+    await t.pumpAndSettle();
+    expect(events, ['appearance']);
+    expect(controller.isOpen, isFalse);
+  });
+  testWidgets('a pressed panel grows without losing the pending tap', (
+    t,
+  ) async {
+    await show(t);
+    controller.open();
+    await t.pumpAndSettle();
+    final corner = t.getTopRight(primary);
+    final tap = await t.startGesture(t.getCenter(find.text('Courses')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 135));
+    expect(t.getTopRight(primary).dx, closeTo(corner.dx + 4, .25));
+    await tap.up();
+    await t.pumpAndSettle();
+    expect(events, ['courses']);
+    expect(controller.isOpen, isFalse);
+  });
+  testWidgets('one highlight slides between rows and fades after cancel', (
+    t,
+  ) async {
+    await show(t);
+    controller.open();
+    await t.pumpAndSettle();
+    final image = t.renderObject<RenderRepaintBoundary>(
+      find.byKey(const ValueKey('panel-image')),
+    );
+    final from = t.getCenter(find.text('Courses'));
+    final to = t.getCenter(find.text('Appearance'));
+    final middle = (from.dy + to.dy) / 2 - t.getTopLeft(primary).dy;
+    // Sample inside the left margin just above and below the row boundary.
+    // Only the moving mask paints both points in the same frame.
+    Future<void> sample(bool above, bool below) async {
+      await t.runAsync(() async {
+        final frame = await image.toImage();
+        final data = (await frame.toByteData())!;
+        bool painted(int dy) =>
+            data.getUint8(((middle.round() + dy) * frame.width + 20) * 4 + 3) >
+            8;
+        expect((painted(-5), painted(5)), (above, below));
+        frame.dispose();
+      });
+    }
+
+    final slide = await t.startGesture(from);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 120));
+    await sample(true, false);
+    await slide.moveTo(to);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 55));
+    await sample(true, true);
+    await t.pumpAndSettle();
+    await sample(false, true);
+    await slide.cancel();
+    await t.pumpAndSettle();
+    await sample(false, false);
+    expect(events, isEmpty);
+    expect(controller.isOpen, isTrue);
+  });
+
+  testWidgets('changing direction quickly selects the final row only', (
+    t,
+  ) async {
+    await show(t);
+    controller.open();
+    await t.pumpAndSettle();
+    final first = t.getCenter(find.text('Courses'));
+    final last = t.getCenter(find.text('Appearance'));
+    final slide = await t.startGesture(first);
+    for (final point in [last, first, last, first]) {
+      await slide.moveTo(point);
+      await t.pump(const Duration(milliseconds: 24));
+    }
+    await slide.up();
+    await t.pumpAndSettle();
+    expect(events, ['courses']);
+    expect(controller.isOpen, isFalse);
+  });
+  testWidgets('leaving or cancelling the panel cannot execute a row', (
+    t,
+  ) async {
+    await show(t);
+    controller.open();
+    await t.pumpAndSettle();
+    for (final cancel in [false, true]) {
+      final slide = await t.startGesture(t.getCenter(find.text('Courses')));
+      await slide.moveTo(t.getCenter(find.text('Appearance')));
+      await t.pump();
+      if (cancel) {
+        await slide.cancel();
+      } else {
+        await slide.moveTo(const Offset(5, 500));
+        await slide.up();
+      }
+      await t.pumpAndSettle();
+      expect(events, isEmpty);
+      expect(controller.isOpen, isTrue);
+    }
+  });
+  testWidgets('holding on the header opens once and sliding back folds once', (
+    t,
+  ) async {
+    await show(t);
+    controller.open();
+    await t.pumpAndSettle();
+    final slide = await t.startGesture(t.getCenter(find.text('Courses')));
+    final parent = t.getCenter(find.text('Change view'));
+    await slide.moveTo(parent);
+    await t.pump(const Duration(milliseconds: 300));
+    await slide.moveBy(const Offset(0, 10));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('Timeline'), findsNothing);
+    await t.pump(const Duration(milliseconds: 210));
+    await t.pumpAndSettle();
+    await slide.moveTo(parent);
+    await t.pump(const Duration(milliseconds: 600));
+    expect(find.text('Timeline'), findsOneWidget);
+    await slide.moveTo(t.getCenter(find.text('Timeline')));
+    await slide.moveTo(parent);
+    await t.pump(const Duration(milliseconds: 510));
+    await t.pumpAndSettle();
+    expect(find.text('Timeline'), findsNothing);
+    await slide.up();
+    await t.pumpAndSettle();
+    expect(find.text('Timeline'), findsNothing);
+    expect(controller.isOpen, isTrue);
+    expect(events, isEmpty);
   });
 
   testWidgets('dragging can enter and select a second-level option', (
