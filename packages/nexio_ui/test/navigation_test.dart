@@ -44,6 +44,33 @@ void main() {
   ];
   final indicator = find.byKey(const Key('indicator'));
 
+  testWidgets('the phone bar balances its icons above a 16 dp label line', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: NexioBar(
+            items: const [
+              NexioBarItem(NexioSymbol.album, '今日'),
+              NexioBarItem(NexioSymbol.months, '课程表'),
+            ],
+            index: 0,
+            onSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+    final center = t.getCenter(find.byType(NexioBar)).dy;
+    for (final (i, label) in ['今日', '课程表'].indexed) {
+      final icon = t.getRect(find.byType(NexioIcon).at(i));
+      final text = t.getRect(find.text(label));
+      expect(center - icon.center.dy, closeTo(9, .25));
+      expect(text.top - icon.bottom, closeTo(2, .1));
+      expect(text.center.dx, closeTo(icon.center.dx, .1));
+    }
+  });
+
   for (final axis in Axis.values) {
     testWidgets(
       '$axis preview contracts on hold and hands back to the page after release',

@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+part 'control_shadow.dart';
 part 'glass_bud.dart';
 part 'glass_backdrop.dart';
 part 'glass_pyramid.dart';
@@ -290,82 +291,76 @@ class _GlassState extends State<SoftGlass> {
           ..setFloat(24, tint.a);
       }
     }
+    final glass = ClipRSuperellipse(
+      borderRadius: borderRadius,
+      child: BackdropFilter(
+        enabled: sampling && texture == null,
+        filterConfig: texture == null && lens != null
+            ? _LiveLens(lens, backdrop, dpr, context)
+            : ImageFilterConfig(backdrop),
+        child: _SampleSurface(
+          texture: texture,
+          shader: lens,
+          tone: tone,
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: shape,
+              // ShapeDecoration accepts a color or a gradient. Blend the
+              // highlight into the actual tint, including its alpha.
+              color: focus == null ? baseColor : null,
+              gradient: focus == null
+                  ? null
+                  : RadialGradient(
+                      center: Alignment(focus.dx * 2 - 1, focus.dy * 2 - 1),
+                      radius: 1.3,
+                      colors: [
+                        Color.alphaBlend(const Color(0x35FFFFFF), baseColor),
+                        baseColor,
+                      ],
+                    ),
+            ),
+            child: CustomPaint(
+              foregroundPainter: !rim || shaded
+                  ? null
+                  : _Rim(
+                      borderRadius,
+                      dark,
+                      widget.card,
+                      widget.edgeThickness.clamp(.25, 3.0),
+                    ),
+              child: widget.child,
+            ),
+          ),
+        ),
+      ),
+    );
     final track = mode.refracts && widget.trackPointer;
     return Listener(
       onPointerDown: track ? (e) => update(e.localPosition) : null,
       onPointerMove: track ? (e) => update(e.localPosition) : null,
       onPointerUp: track ? (_) => update(null) : null,
       onPointerCancel: track ? (_) => update(null) : null,
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: shape,
-          shadows: !widget.shadow
-              ? null
-              : control != null
-              ? const [
-                  BoxShadow(
-                    color: Color(0x1A000000),
-                    blurRadius: 24,
-                    spreadRadius: 2,
-                    blurStyle: BlurStyle.outer,
-                  ),
-                ]
-              : const [
-                  BoxShadow(
-                    color: Color(0x13000000),
-                    blurRadius: 24,
-                    offset: Offset(0, 4),
-                  ),
-                  BoxShadow(color: Color(0x09000000), blurRadius: 8),
-                ],
-        ),
-        child: ClipRSuperellipse(
-          borderRadius: borderRadius,
-          child: BackdropFilter(
-            enabled: sampling && texture == null,
-            filterConfig: texture == null && lens != null
-                ? _LiveLens(lens, backdrop, dpr, context)
-                : ImageFilterConfig(backdrop),
-            child: _SampleSurface(
-              texture: texture,
-              shader: lens,
-              tone: tone,
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  shape: shape,
-                  // ShapeDecoration accepts a color or a gradient. Blend the
-                  // highlight into the actual tint, including its alpha.
-                  color: focus == null ? baseColor : null,
-                  gradient: focus == null
-                      ? null
-                      : RadialGradient(
-                          center: Alignment(focus.dx * 2 - 1, focus.dy * 2 - 1),
-                          radius: 1.3,
-                          colors: [
-                            Color.alphaBlend(
-                              const Color(0x35FFFFFF),
-                              baseColor,
-                            ),
-                            baseColor,
-                          ],
+      child: control != null
+          ? CustomPaint(
+              painter: widget.shadow ? _ControlShadow(shape) : null,
+              child: glass,
+            )
+          : DecoratedBox(
+              decoration: ShapeDecoration(
+                shape: shape,
+                shadows: widget.shadow
+                    ? const [
+                        BoxShadow(
+                          color: Color(0x13000000),
+                          blurRadius: 24,
+                          offset: Offset(0, 4),
                         ),
-                ),
-                child: CustomPaint(
-                  foregroundPainter: !rim || shaded
-                      ? null
-                      : _Rim(
-                          borderRadius,
-                          dark,
-                          widget.card,
-                          widget.edgeThickness.clamp(.25, 3.0),
-                        ),
-                  child: widget.child,
-                ),
+                        BoxShadow(color: Color(0x09000000), blurRadius: 8),
+                      ]
+                    : null,
               ),
+              child: glass,
             ),
-          ),
-        ),
-      ),
     );
   }
 }

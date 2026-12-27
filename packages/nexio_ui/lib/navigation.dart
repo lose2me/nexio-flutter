@@ -71,7 +71,8 @@ class NexioBar extends StatelessWidget {
                         ).clamp(maxScaleFactor: 1.25),
                         style: TextStyle(
                           fontSize: 11,
-                          height: 1.25,
+                          height: 1.45,
+                          leadingDistribution: TextLeadingDistribution.even,
                           color: ink,
                           fontWeight: FontWeight.w500,
                         ),

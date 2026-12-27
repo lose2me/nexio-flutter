@@ -16,14 +16,19 @@ void main() {
       expect(GlassMaterial.liquid.blurFor(glass.blur), 4);
       expect(SoftGlass(control: control, blur: 0, child: child).blur, 0);
       await tester.pumpWidget(MaterialApp(home: Center(child: glass)));
-      final boxes = tester.widgetList<DecoratedBox>(
-        find.descendant(
-          of: find.byType(SoftGlass),
-          matching: find.byType(DecoratedBox),
+      // The shadow sits outside the clipped lens and can be disabled.
+      final shadow = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.child is ClipRSuperellipse,
+      );
+      expect(tester.widget<CustomPaint>(shadow).painter, isNotNull);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: SoftGlass(control: control, shadow: false, child: child),
+          ),
         ),
       );
-      final shape = boxes.first.decoration as ShapeDecoration;
-      expect(shape.shadows!.single.blurStyle, BlurStyle.outer);
+      expect(tester.widget<CustomPaint>(shadow).painter, isNull);
     }
   });
 
