@@ -34,45 +34,72 @@ class _CapsuleStripState extends State<_CapsuleStrip>
   double get sign =>
       !vertical && Directionality.of(context) == TextDirection.rtl ? -1 : 1;
   int get last => widget.children.length - 1;
+  double get inset => vertical || widget.segmented ? 0 : 4;
+  double get stride => widget.extent - 2 * inset / widget.children.length;
   AnimationController edge() => AnimationController.unbounded(
     vsync: this,
     value: widget.index.toDouble(),
   );
   late final AnimationController start, end;
-  late final Listenable edges;
+  late final depth = AnimationController(vsync: this);
 
   @override
   void initState() {
     super.initState();
     start = edge();
     end = edge();
-    edges = Listenable.merge([start, end]);
+    widget.position?.addListener(handoff);
   }
 
   double? drag;
   double trail = 0;
-  int? preview, released;
+  int? pointer, target;
+
+  // A long press can finish its preview before the page starts to move.
+  // Giving the page control any earlier would jump back on finger-up.
+  void handoff() {
+    if (target == null ||
+        pointer != null ||
+        target != widget.index ||
+        start.isAnimating ||
+        end.isAnimating) {
+      return;
+    }
+    final page = widget.position;
+    if (page == null) {
+      target = null;
+    } else if (page.value == target) {
+      setState(() => target = null);
+    }
+  }
 
   @override
   void didUpdateWidget(_CapsuleStrip old) {
     super.didUpdateWidget(old);
+    if (widget.position != old.position) {
+      old.position?.removeListener(handoff);
+      widget.position?.addListener(handoff);
+    }
     if (widget.direction != old.direction ||
         widget.children.length != old.children.length ||
         widget.extent != old.extent) {
       drag = null;
-      released = preview = null;
+      pointer = target = null;
+      depth.value = 0;
       start.value = end.value = widget.index.toDouble();
-    } else if (widget.index != old.index && released != widget.index) {
+    } else if (widget.index != old.index && target != widget.index) {
       drag = null;
-      released = null;
-      if (widget.position == null && preview != widget.index) {
-        settle(widget.index);
-      }
+      target = null;
+      if (widget.position == null) settle(widget.index);
+    } else if (widget.position != old.position) {
+      handoff();
     }
   }
 
   @override
   void dispose() {
+    widget.position?.removeListener(handoff);
+    depth.dispose();
     start.dispose();
     end.dispose();
     super.dispose();
@@ -95,47 +122,93 @@ class _CapsuleStripState extends State<_CapsuleStrip>
       );
 
   Future<void> settle(int index) async {
-    final target = index.toDouble();
+    target = index;
+    final to = index.toDouble();
     if (MediaQuery.disableAnimationsOf(context)) {
-      start.value = end.value = target;
+      start.value = end.value = to;
     } else {
-      final forward = target > (start.value + end.value) / 2;
+      final forward = to > (start.value + end.value) / 2;
       await Future.wait([
-        spring(start, target, !forward),
-        spring(end, target, forward),
+        spring(start, to, !forward),
+        spring(end, to, forward),
       ]);
     }
-    // Hand control back so the next page swipe drives the indicator too.
-    if (mounted && released == index) setState(() => released = null);
+    if (mounted) handoff();
   }
 
   double page(Offset point) {
-    final p = (vertical ? point.dy : point.dx) / widget.extent - .5;
+    final p = ((vertical ? point.dy : point.dx) - inset) / stride - .5;
     return sign < 0 ? last - p : p;
   }
 
+  void depress(bool held) {
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    depth.animateWith(
+      SpringSimulation(
+        SpringDescription.withDurationAndBounce(
+          duration: Duration(milliseconds: held ? 150 : 400),
+        ),
+        depth.value,
+        held ? 1 : 0,
+        depth.velocity,
+        snapToEnd: true,
+      ),
+    );
+  }
+
   void press(PointerDownEvent e) {
-    if (preview != null || e.buttons & kPrimaryButton == 0) return;
-    preview = page(e.localPosition).round().clamp(0, last);
-    if (preview != widget.index) settle(preview!);
+    if (pointer != null || e.buttons & kPrimaryButton == 0) return;
+    pointer = e.pointer;
+    depress(true);
+    final index = page(e.localPosition).round().clamp(0, last);
+    if (index == (target ?? widget.index)) return;
+    final external = widget.position;
+    if (target == null && external != null) {
+      start.value = end.value = external.value;
+    }
+    settle(index);
+    if (external != null) setState(() {});
   }
 
   void lift(PointerEvent e) {
-    final target = preview;
+    if (pointer != e.pointer) return;
+    pointer = null;
+    depress(false);
+    if (drag != null) {
+      if (e is PointerCancelEvent) finish();
+      return;
+    }
     if (target == null) return;
+    // A tap shorter than a frame has no visible preview to preserve.
+    final external = widget.position;
+    if (external != null &&
+        start.value == external.value &&
+        end.value == external.value) {
+      start.stop();
+      end.stop();
+      setState(() => target = null);
+      return;
+    }
+    followSelection();
+  }
+
+  void followSelection() {
     WidgetsBinding.instance.ensureVisualUpdate();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || preview != target) return;
-      preview = null;
-      if (widget.index != target) settle(widget.index);
+      if (!mounted || pointer != null || target == null) return;
+      if (widget.index == target) {
+        handoff();
+      } else {
+        settle(widget.index);
+      }
     });
   }
 
   void begin(DragStartDetails event) {
     final down = page(event.localPosition);
-    final external = released == null ? widget.position?.value : null;
+    final external = target == null ? widget.position?.value : null;
     final current = external ?? (start.value + end.value) / 2;
-    preview = released = null;
+    target = null;
     trail = 0;
     drag = (current - down).abs() <= .55
         ? current
@@ -147,14 +220,11 @@ class _CapsuleStripState extends State<_CapsuleStrip>
   void move(DragUpdateDetails event) {
     if (drag == null) return;
     final delta = event.primaryDelta! * sign;
-    final value = drag = (drag! + delta / widget.extent).clamp(
-      0.0,
-      last.toDouble(),
-    );
+    final value = drag = (drag! + delta / stride).clamp(0.0, last.toDouble());
     trail = .55 * trail + .45 * delta;
     final tail = MediaQuery.disableAnimationsOf(context)
         ? 0.0
-        : (4 * trail).clamp(-20.0, 20.0) / widget.extent;
+        : (4 * trail).clamp(-20.0, 20.0) / stride;
     start.value = math.max(0, value - math.max(0, tail));
     end.value = math.min(last.toDouble(), value - math.min(0, tail));
   }
@@ -169,28 +239,24 @@ class _CapsuleStripState extends State<_CapsuleStrip>
           : math.min(target, widget.index - 1);
       target = target.clamp(0, last);
     }
-    setState(() {
-      drag = null;
-      released = target;
-    });
+    setState(() => drag = null);
     settle(target);
     if (target == widget.index) return;
     widget.onSelected(target);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && drag == null && widget.index != target) {
-        released = widget.index;
-        settle(widget.index);
-      }
-    });
+    followSelection();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final position = drag == null && released == null ? widget.position : null;
+    final position = drag == null && target == null ? widget.position : null;
     final length = widget.extent * widget.children.length;
     final dir = sign;
     final reduced = MediaQuery.disableAnimationsOf(context);
+    final width = vertical ? widget.thickness - 8 : stride - 1;
+    final height = widget.segmented
+        ? widget.thickness
+        : (vertical ? stride : widget.thickness) - 8;
     return GestureDetector(
       excludeFromSemantics: true,
       dragStartBehavior: DragStartBehavior.down,
@@ -203,12 +269,9 @@ class _CapsuleStripState extends State<_CapsuleStrip>
       onVerticalDragEnd: vertical ? finish : null,
       onVerticalDragCancel: vertical ? finish : null,
       child: Listener(
-        onPointerDown: widget.segmented ? press : null,
-        onPointerUp: widget.segmented ? lift : null,
-        onPointerCancel: (e) {
-          lift(e);
-          finish();
-        },
+        onPointerDown: press,
+        onPointerUp: lift,
+        onPointerCancel: lift,
         child: SizedBox(
           width: vertical ? widget.thickness : length,
           height: vertical ? length : widget.thickness,
@@ -216,7 +279,10 @@ class _CapsuleStripState extends State<_CapsuleStrip>
             alignment: AlignmentDirectional.topStart,
             children: [
               AnimatedBuilder(
-                animation: position ?? edges,
+                animation: Listenable.merge([
+                  if (position != null) position else ...[start, end],
+                  depth,
+                ]),
                 builder: (_, child) {
                   final a = (position?.value ?? start.value).clamp(
                     0.0,
@@ -226,39 +292,34 @@ class _CapsuleStripState extends State<_CapsuleStrip>
                     0.0,
                     last.toDouble(),
                   );
-                  final delta = (a + b) * .5 * widget.extent * dir;
-                  final scale = 1.0 + (b - a).abs();
+                  final delta = (inset + (a + b) * .5 * stride) * dir;
+                  final trail = (b - a) * stride;
+                  final shrink = reduced ? 0.0 : depth.value * 4;
                   return Transform.translate(
                     offset: vertical ? Offset(0, delta) : Offset(delta, 0),
-                    child: Transform.scale(
-                      scaleX: vertical ? 1 : scale,
-                      scaleY: vertical ? scale : 1,
-                      child: child,
+                    child: SizedBox(
+                      width: vertical ? widget.thickness : stride,
+                      height: vertical ? stride : widget.thickness,
+                      child: Center(
+                        child: Transform.scale(
+                          scaleX: 1 + ((vertical ? 0 : trail) - shrink) / width,
+                          scaleY:
+                              1 + ((vertical ? trail : 0) - shrink) / height,
+                          child: child,
+                        ),
+                      ),
                     ),
                   );
                 },
-                child: AnimatedScale(
-                  scale: drag == null || reduced ? 1 : 1.045,
-                  duration: reduced
-                      ? Duration.zero
-                      : const Duration(milliseconds: 135),
-                  child: SizedBox(
-                    width: vertical ? widget.thickness : widget.extent,
-                    height: vertical ? widget.extent : widget.thickness,
-                    child: Container(
-                      key: widget.indicatorKey,
-                      margin: widget.segmented
-                          ? const EdgeInsets.symmetric(horizontal: .5)
-                          : const EdgeInsets.all(4),
-                      decoration: ShapeDecoration(
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: theme.brightness == Brightness.dark
-                              ? .10
-                              : .06,
-                        ),
-                        shape: const StadiumBorder(),
-                      ),
-                    ),
+                child: Container(
+                  key: widget.indicatorKey,
+                  width: width,
+                  height: height,
+                  decoration: ShapeDecoration(
+                    color: theme.brightness == Brightness.dark
+                        ? Colors.white.withValues(alpha: .1)
+                        : Colors.black.withValues(alpha: .06),
+                    shape: const StadiumBorder(),
                   ),
                 ),
               ),
@@ -266,12 +327,24 @@ class _CapsuleStripState extends State<_CapsuleStrip>
                 direction: widget.direction,
                 children: [
                   for (final (i, item) in widget.children.indexed)
-                    Expanded(
+                    SizedBox(
+                      width: vertical
+                          ? null
+                          : stride +
+                                (i == 0 ? inset : 0) +
+                                (i == last ? inset : 0),
+                      height: vertical ? stride : null,
                       child: Semantics(
                         selected: i == widget.index,
                         child: NexioPress(
                           onTap: () => widget.onSelected(i),
-                          child: item,
+                          child: Padding(
+                            padding: EdgeInsetsDirectional.only(
+                              start: i == 0 ? inset : 0,
+                              end: i == last ? inset : 0,
+                            ),
+                            child: item,
+                          ),
                         ),
                       ),
                     ),

@@ -52,7 +52,7 @@ return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", on
 
 图标用法 `const NexioIcon(NexioSymbol.months, size: 24)`。图形来自 NexioUI 使用的 Miuix 矢量图标，包含文件夹、课表编辑、分栏控件、反馈、开发进度、个人资料、最近访问和收藏。`lib/icon_paths.dart` 保存 24 × 24 的 SVG 路径，首次绘制时解析，每个图标复用一份路径。
 
-底部导航和侧栏共用 `NexioBar`，支持点击和拖动。将 `direction` 设为 `Axis.vertical` 即可用于侧栏，也可传入以页为单位的 `position` 与页面动画同步。
+底部导航和侧栏共用 `NexioBar`。按下时滑块收缩并预览目标，松手时选择，取消时回到当前页。将 `direction` 设为 `Axis.vertical` 即可用于侧栏，也可传入以页为单位的 `position` 与页面动画同步。
 
 ```dart
 NexioBar(

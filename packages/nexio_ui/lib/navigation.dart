@@ -12,7 +12,7 @@ class NexioBarItem {
 ///
 /// The background is left to the caller so the same control can be placed
 /// on a translucent surface. [position] may follow a page animation, in
-/// page units. A drag previews a selection without moving the page itself.
+/// page units. Contact and dragging preview a tab. Only release selects it.
 class NexioBar extends StatelessWidget {
   const NexioBar({
     super.key,
@@ -43,7 +43,7 @@ class NexioBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = Theme.of(context).colorScheme.onSurface.withValues(alpha: .88);
+    final ink = Theme.of(context).colorScheme.onSurface.withValues(alpha: .8);
     return _CapsuleStrip(
       index: index,
       direction: direction,
@@ -62,7 +62,7 @@ class NexioBar extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       NexioIcon(item.icon, size: 24, color: ink),
-                      const SizedBox(height: 1),
+                      const SizedBox(height: 2),
                       Text(
                         item.label,
                         maxLines: 1,
@@ -72,9 +72,8 @@ class NexioBar extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           height: 1.25,
-                          fontWeight: i == index
-                              ? FontWeight.w600
-                              : FontWeight.w500,
+                          color: ink,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],

@@ -45,6 +45,113 @@ void main() {
   final indicator = find.byKey(const Key('indicator'));
 
   for (final axis in Axis.values) {
+    testWidgets(
+      '$axis preview contracts on hold and hands back to the page after release',
+      (t) async {
+        final position = AnimationController(vsync: t);
+        addTearDown(position.dispose);
+        final calls = <int>[];
+        var tab = 0;
+        await t.pumpWidget(
+          MaterialApp(
+            home: Center(
+              child: StatefulBuilder(
+                builder: (_, update) => NexioBar(
+                  items: items.take(2).toList(),
+                  direction: axis,
+                  position: position,
+                  index: tab,
+                  indicatorKey: const Key('indicator'),
+                  onSelected: (i) => update(() {
+                    tab = i;
+                    calls.add(i);
+                  }),
+                ),
+              ),
+            ),
+          ),
+        );
+        final initial = t.getRect(indicator);
+        final week = t.getCenter(find.text('Week'));
+        final shift = axis == Axis.horizontal
+            ? const Offset(72, 0)
+            : const Offset(0, 76);
+        final selected = initial.shift(shift);
+        if (axis == Axis.horizontal) {
+          expect(initial.size, const Size(71, 48));
+          expect(initial.center.dx, t.getCenter(find.text('Today')).dx);
+          expect(selected.center.dx, week.dx);
+        }
+
+        final hold = await t.startGesture(week);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 75));
+        expect(
+          (t.getCenter(indicator) - initial.center).distance,
+          inExclusiveRange(2, shift.distance),
+        );
+        await t.pumpAndSettle();
+        expect(t.getRect(indicator), selected.deflate(2));
+        expect(position.value, 0);
+        expect(calls, isEmpty);
+        await hold.cancel();
+        await t.pumpAndSettle();
+        expect(t.getRect(indicator), initial);
+        expect(calls, isEmpty);
+
+        final retry = await t.startGesture(week);
+        await t.pumpAndSettle();
+        await retry.up();
+        await t.pumpAndSettle();
+        expect(calls, [1]);
+        expect(t.getRect(indicator), selected);
+        // A late frame of the page transition must not replay the preview.
+        position.value = .3;
+        await t.pump();
+        expect(t.getRect(indicator), selected);
+        position.value = 1;
+        await t.pump();
+        position.value = .5;
+        await t.pump();
+        expect(t.getRect(indicator), initial.shift(shift * .5));
+      },
+    );
+  }
+
+  testWidgets(
+    'a contact cancelled by a different pointer cannot end a preview',
+    (t) async {
+      var calls = 0;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: NexioBar(
+              items: items,
+              index: 0,
+              indicatorKey: const Key('indicator'),
+              onSelected: (_) => calls++,
+            ),
+          ),
+        ),
+      );
+      final start = t.getRect(indicator);
+      final point = t.getCenter(find.text('Week'));
+      final finger = await t.startGesture(point);
+      await t.pumpAndSettle();
+      final preview = t.getRect(indicator);
+      expect(preview.center.dx, greaterThan(start.center.dx));
+      final second = await t.startGesture(point);
+      await second.cancel();
+      await t.pumpAndSettle();
+      expect(t.getRect(indicator), preview);
+      await finger.cancel();
+      await t.pumpAndSettle();
+      expect(calls, 0);
+      expect(t.getRect(indicator), start);
+    },
+  );
+
+  for (final axis in Axis.values) {
     testWidgets('$axis tap, drag, release and cancel', (tester) async {
       int tab = 0;
       await tester.pumpWidget(
