@@ -126,8 +126,9 @@ class _GlassState extends State<SoftGlass> {
   ui.FragmentShader? shader, sampler;
   _Texture? sampled;
 
-  ui.FragmentShader? _selectLens(_Texture? source) {
-    final enabled = widget.material.refracts && widget.refraction > 0;
+  ui.FragmentShader? _selectLens(_Texture? source, bool sampling) {
+    final enabled =
+        sampling && widget.material.refracts && widget.refraction > 0;
     if (!enabled) source = null;
     if (sampled != source) {
       sampled = source;
@@ -187,10 +188,12 @@ class _GlassState extends State<SoftGlass> {
     final blur = widget.card || widget.useSharedBackdrop
         ? widget.blur
         : mode.blurFor(widget.blur);
-    final texture = !solid && widget.useSharedBackdrop
-        ? _SharedBackdrop.of(context, blur)
+    final shared = widget.useSharedBackdrop
+        ? _SharedBackdrop.of(context)
         : null;
-    final lens = _selectLens(texture);
+    final sampling = !solid && shared?.loading != true;
+    final texture = sampling && shared?.blur == blur ? shared?.texture : null;
+    final lens = _selectLens(texture, sampling);
     final dpr = texture == null ? MediaQuery.devicePixelRatioOf(context) : 1.0;
     ui.ImageFilter? optics;
     final tone = widget.card && !solid
@@ -247,7 +250,7 @@ class _GlassState extends State<SoftGlass> {
         child: ClipRSuperellipse(
           borderRadius: borderRadius,
           child: BackdropFilter(
-            enabled: !solid && texture == null,
+            enabled: sampling && texture == null,
             filter: backdrop,
             child: BackdropFilter(
               filter: optics ?? backdrop,

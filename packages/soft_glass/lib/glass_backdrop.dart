@@ -17,6 +17,7 @@ class GlassBackdrop extends StatefulWidget {
     required this.revision,
     required this.child,
     this.enabled = true,
+    this.loading = false,
     this.blur = 12,
     this.motion,
   }) : assert(blur >= 0);
@@ -24,6 +25,10 @@ class GlassBackdrop extends StatefulWidget {
   final Widget background, child;
   final Object revision;
   final bool enabled;
+
+  /// Until the first image arrives, paint opted-in tiles without sampling
+  /// the empty background. This keeps the content and its gestures mounted.
+  final bool loading;
   final double blur;
 
   /// Additional translation or scale between the background and its tiles.
@@ -55,7 +60,7 @@ class _GlassBackdropState extends State<GlassBackdrop> {
   double _density = 1;
 
   void _refresh(Size area, double density) {
-    final revision = widget.enabled
+    final revision = widget.enabled && !widget.loading
         ? (widget.revision, area, density, widget.blur, widget.motion)
         : null;
     if (revision == _revision) return;
@@ -155,6 +160,7 @@ class _GlassBackdropState extends State<GlassBackdrop> {
           _SharedBackdrop(
             texture: _texture,
             blur: widget.blur,
+            loading: widget.loading,
             child: NotificationListener<ScrollNotification>(
               onNotification: (event) {
                 if (_texture != null && event is ScrollUpdateNotification) {
@@ -175,20 +181,21 @@ class _SharedBackdrop extends InheritedWidget {
   const _SharedBackdrop({
     required this.texture,
     required this.blur,
+    required this.loading,
     required super.child,
   });
   final _Texture? texture;
   final double blur;
+  final bool loading;
 
-  static _Texture? of(BuildContext context, double blur) {
-    final source = context
-        .dependOnInheritedWidgetOfExactType<_SharedBackdrop>();
-    return source?.blur == blur ? source?.texture : null;
-  }
+  static _SharedBackdrop? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_SharedBackdrop>();
 
   @override
   bool updateShouldNotify(_SharedBackdrop oldWidget) =>
-      texture != oldWidget.texture || blur != oldWidget.blur;
+      texture != oldWidget.texture ||
+      blur != oldWidget.blur ||
+      loading != oldWidget.loading;
 }
 
 class _Texture {

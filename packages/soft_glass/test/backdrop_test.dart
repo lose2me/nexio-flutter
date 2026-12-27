@@ -17,6 +17,7 @@ void main() {
       addTearDown(motion.dispose);
       Widget scene({
         bool enabled = true,
+        bool loading = false,
         int revision = 0,
         double width = 240,
       }) => MaterialApp(
@@ -32,6 +33,7 @@ void main() {
                 motion: motion,
                 blur: 6,
                 enabled: enabled,
+                loading: loading,
                 revision: revision,
                 child: const Column(
                   children: [
@@ -82,6 +84,12 @@ void main() {
       await tester.pumpWidget(scene(enabled: false));
       expect(hasLive('shared'), isTrue);
       await tester.enterText(find.byType(TextField), 'draft');
+      await tester.pumpWidget(scene(loading: true));
+      expect(hasLive('shared'), isFalse);
+      expect(hasLive('different'), isFalse);
+      expect(hasLive('live'), isTrue);
+      expect(motion.observed, isFalse);
+      expect(find.text('draft'), findsOneWidget);
       await tester.pumpWidget(scene());
       await ready();
       expect(motion.observed, isTrue);

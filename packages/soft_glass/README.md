@@ -27,7 +27,7 @@ return const SoftGlass(radius: 28, blur: 14, refraction: 9, child: SizedBox(widt
 
 切换材质时输入框保留草稿。日程卡可用 `card: true` 配合 `refraction: 5`，使用较短的透镜、单独的明暗调色，并保留设定的背景模糊半径。
 
-多张卡片共用静态壁纸时，用 `GlassBackdrop` 包住背景与前景，在卡片上设置 `useSharedBackdrop: true` 并保持两处 `blur` 相同。滚动和翻页自动对齐，额外的平移或缩放动画传给 `motion`。背景加载完成、裁剪或换图后更新 `revision`，播放动图时设 `enabled: false`。需要折射下方内容的浮层保留默认实时滤镜。
+多张卡片共用静态壁纸时，用 `GlassBackdrop` 包住背景与前景，在卡片上设置 `useSharedBackdrop: true` 并保持两处 `blur` 相同。滚动和翻页自动对齐，额外的平移或缩放动画传给 `motion`。图片首帧尚未解码时设置 `loading: true`，卡片会保留内容和手势，跳过对空背景的模糊和折射。背景加载完成后取消 `loading`，裁剪或换图后更新 `revision`，播放动图时设 `enabled: false`。需要折射下方内容的浮层保留默认实时滤镜。
 
 用 `GlassBud(visible: active, size: const Size(76, 44), child: content)` 为按钮添加弹出和收回动效。切换时保留组件，修改 `visible` 即可。设置 `neighbor` 为相对于按钮静止位置左上角的底栏矩形，两者靠近时会短暂融合。也可在 `Stack` 的最后一层用 `GlassMelt` 连接两块胶囊。
 
