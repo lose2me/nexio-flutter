@@ -3,127 +3,15 @@ import 'dart:ui' as ui;
 // Keep the same Material types on Flutter OH 3.44 and newer Flutter SDKs.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 part 'slider.dart';
+part 'switch.dart';
 part 'progressive_blur.dart';
 
 const miuixBlue = Color(0xff3482ff);
-
-class MiuixSwitch extends StatefulWidget {
-  const MiuixSwitch({
-    super.key,
-    required this.value,
-    required this.onChanged,
-    this.activeColor = miuixBlue,
-    this.haptics = true,
-    this.label,
-  });
-  final bool value, haptics;
-  final ValueChanged<bool>? onChanged;
-  final Color activeColor;
-  final String? label;
-  @override
-  State<MiuixSwitch> createState() => _SwitchState();
-}
-
-class _SwitchState extends State<MiuixSwitch> {
-  double? drag;
-  void change(bool value) {
-    if (value == widget.value || widget.onChanged == null) return;
-    if (widget.haptics) HapticFeedback.selectionClick();
-    widget.onChanged!(value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = widget.onChanged != null;
-    final on = widget.value;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final t = drag ?? (on ? 1.0 : 0.0);
-    final toggle = enabled ? () => change(!on) : null;
-    return Semantics(
-      label: widget.label,
-      toggled: on,
-      enabled: enabled,
-      onTap: toggle,
-      child: FocusableActionDetector(
-        enabled: enabled,
-        actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) {
-              toggle?.call();
-              return null;
-            },
-          ),
-        },
-        child: GestureDetector(
-          excludeFromSemantics: true,
-          behavior: HitTestBehavior.opaque,
-          onTap: toggle,
-          onHorizontalDragStart: enabled
-              ? (_) => setState(() => drag = t)
-              : null,
-          onHorizontalDragUpdate: enabled
-              ? (d) => setState(
-                  () => drag = (drag! + d.delta.dx * (rtl ? -1 : 1) / 22).clamp(
-                    0,
-                    1,
-                  ),
-                )
-              : null,
-          onHorizontalDragEnd: enabled
-              ? (e) {
-                  final v = e.velocity.pixelsPerSecond.dx * (rtl ? -1 : 1);
-                  final next = v.abs() > 320 ? v > 0 : (drag ?? t) > .5;
-                  setState(() => drag = null);
-                  change(next);
-                }
-              : null,
-          onHorizontalDragCancel: () => setState(() => drag = null),
-          child: Opacity(
-            opacity: enabled ? 1 : .4,
-            child: SizedBox(
-              width: 48,
-              height: 48,
-              child: Center(
-                child: AnimatedContainer(
-                  width: 48,
-                  height: 26,
-                  duration: drag == null
-                      ? const Duration(milliseconds: 200)
-                      : Duration.zero,
-                  curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.all(3),
-                  alignment: AlignmentDirectional(t * 2 - 1, 0),
-                  decoration: BoxDecoration(
-                    color: Color.lerp(
-                      dark ? const Color(0xff444446) : const Color(0xffeaeaea),
-                      widget.activeColor,
-                      t,
-                    ),
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  child: const DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(color: Color(0x13000000), blurRadius: 3),
-                      ],
-                    ),
-                    child: SizedBox.square(dimension: 20),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class MiuixSegments<T> extends StatelessWidget {
   const MiuixSegments({

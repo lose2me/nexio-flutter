@@ -1,6 +1,6 @@
 # Miuix Flutter
 
-参考 [Miuix](https://github.com/miuix-kotlin-multiplatform/miuix) 的交互和模糊效果。开关支持单击、拖动和键盘操作。`MiuixSlider` 拖动时跟随手指，分档数值只在跨档时回调，可用 `mark` 标记默认值，`snapThreshold` 决定吸附范围占全长的比例。`ProgressiveBlur` 按区域渐变，建议限制在导航栏内。
+参考 [Miuix](https://github.com/miuix-kotlin-multiplatform/miuix) 的交互和模糊效果。开关支持单击、拖动和键盘操作。点击时滑块拉伸后回弹，拖动时跟随手指，松开后吸附到选定状态。启用系统减少动画时会直接切换。`MiuixSlider` 拖动时跟随手指，分档数值只在跨档时回调，可用 `mark` 标记默认值，`snapThreshold` 决定吸附范围占全长的比例。`ProgressiveBlur` 按区域渐变，建议限制在导航栏内。
 
 ```yaml
 dependencies:
