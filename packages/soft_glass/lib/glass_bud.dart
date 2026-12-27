@@ -14,6 +14,7 @@ class GlassBud extends StatefulWidget {
     this.neighbor,
     this.accent,
     this.baseTint,
+    this.control,
   });
   final bool visible;
   final Size size;
@@ -26,6 +27,9 @@ class GlassBud extends StatefulWidget {
   /// neutral capsule also blurs the icon as it emerges.
   final Color? accent;
   final Color? baseTint;
+
+  /// Give a neutral bud the same lens and shadow as the adjacent control.
+  final GlassControl? control;
 
   @override
   State<GlassBud> createState() => _BudState();
@@ -89,10 +93,11 @@ class _BudState extends State<GlassBud> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final solid = widget.material == GlassMaterial.solid;
     final base =
         widget.baseTint ??
+        widget.control?._tint(dark, solid) ??
         (dark ? const Color(0xB529292C) : const Color(0xA8FFFFFF));
-    final solid = widget.material == GlassMaterial.solid;
     final direction = switch (widget.source) {
       AxisDirection.up => const Offset(0, -1),
       AxisDirection.down => const Offset(0, 1),
@@ -118,7 +123,7 @@ class _BudState extends State<GlassBud> with SingleTickerProviderStateMixin {
       animation: motion,
       child: SoftGlass(
         material: widget.material,
-        control: accent == null ? null : GlassControl.button,
+        control: accent == null ? widget.control : GlassControl.button,
         tint: tint,
         radius: size.shortestSide / 2,
         shadow: accent == null,

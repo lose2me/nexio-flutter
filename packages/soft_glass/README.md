@@ -33,6 +33,6 @@ return const SoftGlass(radius: 28, blur: 14, refraction: 9, child: SizedBox(widt
 
 自 Flutter 3.41 起，可以用 `GlassBackdrop(usePyramid: true)` 为共享壁纸上的柔光或液态卡片启用分层采样。卡片需设置 `card: true` 与 `useSharedBackdrop: true`。加载图片时预取着色器，在共享纹理就绪前跳过每张卡片的独立滤镜。顶栏可通过 `GlassBackdrop.isLoadingOf(context)` 判断背景是否已就绪。背景变化时 GPU 生成七级纹理，仅保留当前模糊半径对应的相邻层和一张低分辨率亮度参考图。卡片滚动时复用纹理，关闭折射仍保留调色。普通悬浮控件无需开启此选项。
 
-用 `GlassBud(visible: active, size: const Size(76, 44), child: content)` 为按钮添加弹出和收回动效。切换时保留组件，修改 `visible` 即可。指定 `accent` 后，按钮保持固定颜色，文字只做淡入，弹出过程中复用同一个玻璃滤镜。设置 `neighbor` 为相对于按钮静止位置左上角的底栏矩形，两者靠近时会短暂融合。也可在 `Stack` 的最后一层用 `GlassMelt` 连接两块胶囊。
+用 `GlassBud(visible: active, size: const Size(76, 44), child: content)` 为按钮添加弹出和收回动效。切换时保留组件，修改 `visible` 即可。侧向弹出的图标用 `control: GlassControl.button` 匹配旁边的按钮。指定 `accent` 后，按钮保持固定颜色，文字只做淡入，弹出过程中复用同一个玻璃滤镜。设置 `neighbor` 为相对于按钮静止位置左上角的底栏矩形，两者靠近时会短暂融合。也可在 `Stack` 的最后一层用 `GlassMelt` 连接两块胶囊。
 
 仅覆盖课表应用使用的组件，不提供 Kotlin 库的全部 API。

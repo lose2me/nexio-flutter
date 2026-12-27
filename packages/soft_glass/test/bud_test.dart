@@ -14,6 +14,7 @@ void main() {
     bool reduced = false,
     bool active = true,
     Color? accent = Colors.blue,
+    GlassControl? control,
     AxisDirection source = AxisDirection.down,
     GlassMaterial material = GlassMaterial.soft,
   }) => MaterialApp(
@@ -28,6 +29,7 @@ void main() {
             size: const Size(76, 44),
             neighbor: const Rect.fromLTWH(-72, 56, 152, 56),
             accent: accent,
+            control: control,
             material: material,
             child: GestureDetector(
               onTap: () => taps++,
@@ -86,6 +88,25 @@ void main() {
     expect(lens.shadow, isTrue);
     await t.pumpAndSettle();
     expect(t.widget<ImageFiltered>(id).enabled, isFalse);
+  });
+
+  testWidgets('a paired icon uses the adjacent button lens and tint', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      page(
+        true,
+        accent: null,
+        source: AxisDirection.right,
+        control: GlassControl.button,
+      ),
+    );
+    await t.pumpAndSettle();
+    final lens = t.widget<SoftGlass>(find.byType(SoftGlass));
+    expect(lens.control, GlassControl.button);
+    expect(lens.shadow, isTrue);
+    expect(lens.tint, Colors.white.withValues(alpha: .55));
+    expect(lens.blur, 6);
   });
 
   for (final source in AxisDirection.values) {

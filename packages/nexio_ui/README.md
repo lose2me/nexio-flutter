@@ -97,6 +97,8 @@ NexioMorphMenu(
 
 用 `NexioMorphBackdrop` 的 `behind` 包住背景页，用 `source` 包住展开按钮。路由开始后调用 `follow`，将 `capture()` 得到的按钮图像和底色传给 `NexioMorphTransition` 的 `sourceImage` 和 `capsule`。路由销毁时释放图像，页面销毁时释放背景控制器。
 
+从卡片展开透明路由时，在推入路由后创建 `final motion = NexioCardMotion(route)`，并调用 `NexioMorphBackdrop.maybeOf(context)?.followCard(motion)`。原卡片和浮层分别用 `motion.sourceOpacity` 和 `motion.overlayOpacity` 控制淡入淡出。收回卡片时，背景会自动释放快照。
+
 `NexioFlipTransition` 将卡片翻转展开为整页。传入路由内的 `anchor` 矩形、`front` 卡片快照和线性路由动画，使用 `openDuration` 与 `closeDuration` 分别控制进入和返回。页面展开后即恢复实时绘制，路由销毁时由调用方释放卡片快照。
 
 `NexioMorphTransition` 让卡片从点按位置展开并在返回时收起。将全局逻辑像素矩形传入 `anchor`，将路由动画传入 `animation`。多张卡片可用 `index` 和 `count` 错开时间，已有弹簧曲线时可设 `preEased: true`。对文字卡片可将 `containColor` 设为卡片底色，展开时所有文字会随可用区域缩放。
