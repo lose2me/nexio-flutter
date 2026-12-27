@@ -183,22 +183,22 @@ class _BlurState extends State<_BlurPasses> {
       return ui.ImageFilter.shader(shader);
     }
 
-    // Isolate the input before the first variable-radius pass. In
-    // particular GLES can skip a zero-sigma pass and supply empty input.
+    // Capture the backdrop once. A nonzero subpixel blur keeps GLES from
+    // eliding the input texture before the two variable-radius passes.
     return ClipRect(
       child: BackdropFilter(
-        filter: ui.ImageFilter.blur(
-          sigmaX: .05,
-          sigmaY: .05,
-          tileMode: TileMode.clamp,
-        ),
-        child: BackdropFilter(
-          filter: ui.ImageFilter.compose(
+        filter: ui.ImageFilter.compose(
+          outer: ui.ImageFilter.compose(
             outer: pass(y, 0, 1),
             inner: pass(x, 1, 0),
           ),
-          child: const SizedBox.expand(),
+          inner: ui.ImageFilter.blur(
+            sigmaX: .05,
+            sigmaY: .05,
+            tileMode: TileMode.clamp,
+          ),
         ),
+        child: const SizedBox.expand(),
       ),
     );
   }

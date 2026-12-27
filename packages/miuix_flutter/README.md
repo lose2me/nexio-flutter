@@ -20,7 +20,7 @@ return MiuixSwitch(value: enabled, onChanged: (v) => setState(() => enabled = v)
 
 仅覆盖课表应用使用的组件，不提供 Kotlin 库的全部 API。
 
-`ProgressiveBlur` 可通过 `tintOpacity` 单独调节顶端着色强度。将 `sigma` 设为 0 时只保留渐变色。
+`ProgressiveBlur` 可通过 `tintOpacity` 单独调节顶端着色强度。将 `sigma` 设为 0 时只保留渐变色。支持着色器滤镜的设备上，径向模糊和 COUI 模糊都只读取一次背景，再对同一份图像做两遍处理。
 
 课表顶栏用 `ProgressiveBlur(style: ProgressiveBlurStyle.radial, sigma: 5.4, tintOpacity: .2)`，采样半径从 10.8 逻辑像素逐渐缩小到零。支持着色器滤镜的设备会对圆盘采样结果再做一次降噪。
 
