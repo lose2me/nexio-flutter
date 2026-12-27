@@ -266,7 +266,7 @@ class _GlassState extends State<SoftGlass> {
           child: BackdropFilter(
             enabled: sampling && texture == null,
             filterConfig: texture == null && lens != null
-                ? _LiveLens(lens, backdrop, dpr)
+                ? _LiveLens(lens, backdrop, dpr, context)
                 : ImageFilterConfig(backdrop),
             child: _SampleSurface(
               texture: texture,
@@ -315,10 +315,13 @@ class _GlassState extends State<SoftGlass> {
 /// Live controls can occupy a small part of the texture supplied to a
 /// backdrop filter. Locate their lens at paint time, after layout.
 class _LiveLens implements ImageFilterConfig {
-  const _LiveLens(this.shader, this.background, this.density);
+  _LiveLens(this.shader, this.background, this.density, this.target)
+    : view = View.of(target);
   final ui.FragmentShader shader;
   final ui.ImageFilter background;
   final double density;
+  final BuildContext target;
+  final ui.FlutterView view;
 
   @override
   ui.ImageFilter? get filter => null;
@@ -328,11 +331,20 @@ class _LiveLens implements ImageFilterConfig {
   @override
   ui.ImageFilter resolve(ImageFilterContext context) {
     final box = context.bounds;
+    // A repaint boundary starts its own paint coordinates. The backdrop can
+    // still be the whole view, including the boundary's translation.
+    final origin = (target.findRenderObject()! as RenderBox).localToGlobal(
+      Offset.zero,
+    );
     shader
       ..setFloat(11, box.left * density)
       ..setFloat(12, box.top * density)
       ..setFloat(13, box.width * density)
-      ..setFloat(14, box.height * density);
+      ..setFloat(14, box.height * density)
+      ..setFloat(15, origin.dx * density)
+      ..setFloat(16, origin.dy * density)
+      ..setFloat(17, view.physicalSize.width)
+      ..setFloat(18, view.physicalSize.height);
     return ui.ImageFilter.compose(
       outer: ui.ImageFilter.shader(shader),
       inner: background,

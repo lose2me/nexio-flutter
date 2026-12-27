@@ -179,6 +179,7 @@ class _BlurState extends State<_BlurPasses> {
           y,
           effect,
           MediaQuery.devicePixelRatioOf(context),
+          context,
         ),
         child: const SizedBox.expand(),
       ),
@@ -190,10 +191,13 @@ class _BlurState extends State<_BlurPasses> {
 // entire backing surface. Resolve the visible panel in the paint coordinate
 // space used by the filter, including headers inset from the top of a pane.
 class _GradientPasses implements ImageFilterConfig {
-  const _GradientPasses(this.x, this.y, this.effect, this.density);
+  _GradientPasses(this.x, this.y, this.effect, this.density, this.target)
+    : view = View.of(target);
   final ui.FragmentShader x, y;
   final ProgressiveBlur effect;
   final double density;
+  final BuildContext target;
+  final ui.FlutterView view;
 
   @override
   ui.ImageFilter? get filter => null;
@@ -203,6 +207,9 @@ class _GradientPasses implements ImageFilterConfig {
   @override
   ui.ImageFilter resolve(ImageFilterContext context) {
     final bounds = context.bounds;
+    final origin = (target.findRenderObject()! as RenderBox).localToGlobal(
+      Offset.zero,
+    );
     ui.ImageFilter pass(ui.FragmentShader shader, double dx, double dy) {
       shader
         ..setFloat(2, dx)
@@ -213,7 +220,11 @@ class _GradientPasses implements ImageFilterConfig {
         ..setFloat(7, bounds.left * density)
         ..setFloat(8, bounds.top * density)
         ..setFloat(9, bounds.width * density)
-        ..setFloat(10, bounds.height * density);
+        ..setFloat(10, bounds.height * density)
+        ..setFloat(11, origin.dx * density)
+        ..setFloat(12, origin.dy * density)
+        ..setFloat(13, view.physicalSize.width)
+        ..setFloat(14, view.physicalSize.height);
       return ui.ImageFilter.shader(shader);
     }
 

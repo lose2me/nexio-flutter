@@ -11,6 +11,7 @@ uniform float edgeThickness;
 uniform float rimEnabled;
 uniform float liquidHeight;
 uniform vec4 panel;
+uniform vec4 viewport;
 out vec4 fragColor;
 
 // Some renderers clip the input to the lens while others pass the entire
@@ -19,7 +20,8 @@ vec2 lensSize() {
     return clamp(panel.zw, vec2(1.0), surface);
 }
 vec2 origin() {
-    return clamp(panel.xy, vec2(0.0), surface - lensSize());
+    vec2 pos = all(equal(surface, viewport.zw)) ? viewport.xy : panel.xy;
+    return clamp(pos, vec2(0.0), surface - lensSize());
 }
 
 vec4 sampleAt(vec2 position) {
