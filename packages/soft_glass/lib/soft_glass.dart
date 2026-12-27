@@ -41,6 +41,24 @@ enum GlassMaterial {
   };
 }
 
+/// Live controls use a broader bevel on the bar than on an icon button.
+enum GlassControl {
+  button(60),
+  bar(75);
+
+  const GlassControl(this._width);
+  final double _width;
+
+  Color _tint(bool dark, bool solid) {
+    if (solid) return dark ? const Color(0xFF242424) : const Color(0xFFFAFAFA);
+    if (!dark) return Colors.white.withValues(alpha: .55);
+    final base = this == bar
+        ? const Color(0xFF222222)
+        : const Color(0xFF181818);
+    return base.withValues(alpha: .45);
+  }
+}
+
 /// Samples the actual layer behind the child. Shaders are shared by program,
 /// never by instance: two surfaces may have different optical parameters.
 class SoftGlass extends StatefulWidget {
@@ -48,19 +66,22 @@ class SoftGlass extends StatefulWidget {
     super.key,
     required this.child,
     this.radius = 26,
-    this.blur = 12,
+    double? blur,
     this.refraction = 8,
     this.edgeThickness = 1,
     this.rim = true,
     this.card = false,
+    this.control,
     this.tint,
     this.useSharedBackdrop = false,
     this.shadow = true,
     this.material = GlassMaterial.soft,
     this.trackPointer = true,
     this.roundBottom = true,
-  }) : assert(radius >= 0),
-       assert(blur >= 0),
+  }) : blur = blur ?? (control == null ? 12 : 6),
+       assert(control == null || (!card && !useSharedBackdrop)),
+       assert(radius >= 0),
+       assert(blur == null || blur >= 0),
        assert(refraction >= 0),
        assert(edgeThickness > 0);
   final Widget child;
@@ -75,6 +96,10 @@ class SoftGlass extends StatefulWidget {
 
   /// Cards use a shorter lens, a softer rim and an explicit background blur.
   final bool card;
+
+  /// Live floating button or bar. The default blur radius is 6 dp, reduced
+  /// to 4 dp for liquid glass. [tint] overrides the final material fill.
+  final GlassControl? control;
   final Color? tint;
 
   /// Sample the nearest [GlassBackdrop] with a matching blur when available.
@@ -135,8 +160,9 @@ class _GlassState extends State<SoftGlass> {
     // Turning off refraction keeps the local colour and the broad tint.
     final enabled =
         sampling &&
-        widget.material.refracts &&
-        (widget.refraction > 0 || layers != null);
+        (widget.control != null ||
+            widget.material.refracts &&
+                (widget.refraction > 0 || layers != null));
     if (!enabled) source = null;
     if (sampled != source || pyramid != layers) {
       sampled = source;
@@ -161,7 +187,11 @@ class _GlassState extends State<SoftGlass> {
     super.initState();
     if (SoftGlass._ready != null) return;
     SoftGlass.preload().then((p) {
-      if (mounted && p != null && widget.material.refracts) setState(() {});
+      if (mounted &&
+          p != null &&
+          (widget.material.refracts || widget.control != null)) {
+        setState(() {});
+      }
     });
   }
 
@@ -188,13 +218,12 @@ class _GlassState extends State<SoftGlass> {
     final mode = widget.material;
     final solid = mode == GlassMaterial.solid;
     final liquid = mode == GlassMaterial.liquid;
+    final control = widget.control;
     final rim = widget.rim && (widget.card || mode.refracts);
     final tint =
         widget.tint ??
+        control?._tint(dark, solid) ??
         (dark ? const Color(0xB529292C) : const Color(0xA8FFFFFF));
-    final baseColor = solid
-        ? Color.alphaBlend(tint, Theme.of(context).colorScheme.surface)
-        : tint;
     final focus = mode.refracts && widget.trackPointer ? pointer : null;
     final borderRadius = widget.roundBottom
         ? BorderRadius.circular(widget.radius)
@@ -210,12 +239,20 @@ class _GlassState extends State<SoftGlass> {
     final texture = sampling && shared?.blur == blur ? shared?.texture : null;
     final lens = _selectLens(texture, sampling);
     final dpr = texture == null ? MediaQuery.devicePixelRatioOf(context) : 1.0;
+    final shaded = control != null && lens != null;
+    final baseColor = shaded
+        ? Colors.transparent
+        : solid
+        ? Color.alphaBlend(tint, Theme.of(context).colorScheme.surface)
+        : tint;
     final tone = widget.card && !solid && pyramid == null
         ? (liquid ? _liquidCard : _softCard)
         : null;
     // A zero-sigma filter can be discarded by Impeller on GLES, leaving
     // the lens with an empty texture. Use a subpixel pass only for lenses.
-    final samplingBlur = lens != null && blur < .05 ? .05 : blur;
+    // Android specifies a blur radius for controls. Flutter takes sigma.
+    final sigma = control != null && blur > 0 ? blur * .57735 + .5 / dpr : blur;
+    final samplingBlur = lens != null && sigma < .05 ? .05 : sigma;
     final frost = ui.ImageFilter.blur(
       sigmaX: samplingBlur,
       sigmaY: samplingBlur,
@@ -229,7 +266,10 @@ class _GlassState extends State<SoftGlass> {
       final amount = widget.card ? 25.0 / 5 : 42.0 / 8;
       lens
         ..setFloat(2, widget.radius * dpr)
-        ..setFloat(3, widget.refraction * dpr * (liquid ? amount : 1))
+        ..setFloat(
+          3,
+          mode.refracts ? widget.refraction * dpr * (liquid ? amount : 1) : 0,
+        )
         ..setFloat(4, pyramid?.blend ?? blur * .16 * dpr)
         ..setFloat(5, focus?.dx ?? .5)
         ..setFloat(6, focus?.dy ?? .5)
@@ -239,6 +279,15 @@ class _GlassState extends State<SoftGlass> {
         ..setFloat(10, liquid ? band * dpr : 0);
       if (pyramid != null) {
         lens.setFloat(15, MediaQuery.devicePixelRatioOf(context));
+      } else if (texture == null) {
+        final bevel = control?._width ?? 0;
+        lens
+          ..setFloat(19, bevel)
+          ..setFloat(20, bevel * 1.6 * widget.refraction / 8)
+          ..setFloat(21, tint.r)
+          ..setFloat(22, tint.g)
+          ..setFloat(23, tint.b)
+          ..setFloat(24, tint.a);
       }
     }
     final track = mode.refracts && widget.trackPointer;
@@ -252,6 +301,15 @@ class _GlassState extends State<SoftGlass> {
           shape: shape,
           shadows: !widget.shadow
               ? null
+              : control != null
+              ? const [
+                  BoxShadow(
+                    color: Color(0x1A000000),
+                    blurRadius: 24,
+                    spreadRadius: 2,
+                    blurStyle: BlurStyle.outer,
+                  ),
+                ]
               : const [
                   BoxShadow(
                     color: Color(0x13000000),
@@ -293,7 +351,7 @@ class _GlassState extends State<SoftGlass> {
                         ),
                 ),
                 child: CustomPaint(
-                  foregroundPainter: !rim
+                  foregroundPainter: !rim || shaded
                       ? null
                       : _Rim(
                           borderRadius,

@@ -5,6 +5,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:soft_glass/soft_glass.dart';
 
 void main() {
+  testWidgets('floating controls use a smaller blur and an outer shadow', (
+    tester,
+  ) async {
+    const child = SizedBox(width: 100, height: 56);
+    expect(const SoftGlass(child: child).blur, 12);
+    for (final control in GlassControl.values) {
+      final glass = SoftGlass(control: control, child: child);
+      expect(glass.blur, 6);
+      expect(GlassMaterial.liquid.blurFor(glass.blur), 4);
+      expect(SoftGlass(control: control, blur: 0, child: child).blur, 0);
+      await tester.pumpWidget(MaterialApp(home: Center(child: glass)));
+      final boxes = tester.widgetList<DecoratedBox>(
+        find.descendant(
+          of: find.byType(SoftGlass),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      final shape = boxes.first.decoration as ShapeDecoration;
+      expect(shape.shadows!.single.blurStyle, BlurStyle.outer);
+    }
+  });
+
   test('liquid and frosted materials have independent optical settings', () {
     const sizes = [6.0, 12.0, 16.0, 24.0];
     expect(sizes.map(GlassMaterial.liquid.blurFor), [4, 8, 12, 20]);

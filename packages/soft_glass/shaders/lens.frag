@@ -12,6 +12,8 @@ uniform float rimEnabled;
 uniform float liquidHeight;
 uniform vec4 panel;
 uniform vec4 viewport;
+uniform vec2 control;
+uniform vec4 fill;
 out vec4 fragColor;
 
 // Some renderers clip the input to the lens while others pass the entire
@@ -30,12 +32,26 @@ vec4 sampleAt(vec2 position) {
 }
 
 #include "lens.glsl"
+#include "color.glsl"
+
+// Mirror the live renderer's two opposing taps at an angle of 0.6 radians.
+float broadLuma(vec2 p, vec2 size, float shade) {
+    vec2 d = vec2(.8253356, .5646425) * (.42 * min(size.x, size.y));
+    vec3 average = (rgb(sampleAt(p)) + rgb(sampleAt(p + d)) + rgb(sampleAt(p - d))) / 3.0;
+    float l = luma(average);
+    return l * shadeFactor(l, shade);
+}
+
+#include "material.glsl"
 
 void main() {
     vec2 point = FlutterFragCoord().xy;
     vec2 p = point - origin();
     if (any(lessThan(p, vec2(0))) || any(greaterThanEqual(p, lensSize()))) {
         fragColor = texture(backdrop, point / surface);
+    } else if (control.x > 0.0) {
+        fragColor = drawMaterial(p, lensSize(), 1.0, control.x * edgeThickness,
+                                 control.y, fill, true);
     } else {
         fragColor = drawLens(p, lensSize());
     }
