@@ -5,6 +5,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:soft_glass/soft_glass.dart';
 
 void main() {
+  testWidgets('only explicitly linked surfaces share live backdrop input', (
+    t,
+  ) async {
+    final key = BackdropKey();
+    const shape = SizedBox.square(dimension: 52);
+    await t.pumpWidget(
+      MaterialApp(
+        home: BackdropGroup(
+          child: Row(
+            children: [
+              const SoftGlass(child: shape),
+              SoftGlass(backdropGroupKey: key, child: shape),
+              SoftGlass(backdropGroupKey: key, child: shape),
+            ],
+          ),
+        ),
+      ),
+    );
+    final filters = t
+        .widgetList<BackdropFilter>(find.byType(BackdropFilter))
+        .toList();
+    expect(filters.map((filter) => filter.backdropGroupKey), [null, key, key]);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('floating controls use a smaller blur and an outer shadow', (
     tester,
   ) async {

@@ -81,6 +81,7 @@ class SoftGlass extends StatefulWidget {
     this.control,
     this.menuProgress = 1,
     this.tint,
+    this.backdropGroupKey,
     this.useSharedBackdrop = false,
     this.shadow = true,
     this.material = GlassMaterial.soft,
@@ -95,6 +96,10 @@ class SoftGlass extends StatefulWidget {
        assert(edgeThickness > 0);
   final Widget child;
   final double radius, blur, refraction;
+
+  /// Share a live input texture with another filter. Overlapping surfaces
+  /// using this key both sample the scene beneath the first one.
+  final BackdropKey? backdropGroupKey;
 
   /// Scales the refraction band independently of the depth of the lens.
   final double edgeThickness;
@@ -317,6 +322,7 @@ class _GlassState extends State<SoftGlass> {
     final glass = ClipRSuperellipse(
       borderRadius: borderRadius,
       child: BackdropFilter(
+        backdropGroupKey: widget.backdropGroupKey,
         enabled: sampling && texture == null,
         filterConfig: texture == null && lens != null
             ? _LiveLens(lens, backdrop, dpr, context)
