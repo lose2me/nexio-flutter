@@ -237,15 +237,6 @@ class _GradientPasses implements ImageFilterConfig {
       return ui.ImageFilter.shader(shader);
     }
 
-    // Capture the backdrop once. A nonzero subpixel blur keeps GLES from
-    // eliding the input texture before the two variable-radius passes.
-    return ui.ImageFilter.compose(
-      outer: ui.ImageFilter.compose(outer: pass(y, 0, 1), inner: pass(x, 1, 0)),
-      inner: ui.ImageFilter.blur(
-        sigmaX: .05,
-        sigmaY: .05,
-        tileMode: TileMode.clamp,
-      ),
-    );
+    return ui.ImageFilter.compose(outer: pass(y, 0, 1), inner: pass(x, 1, 0));
   }
 }
