@@ -67,6 +67,7 @@ enum NexioSymbol {
   messages,
   recent,
   contactsCircle,
+  searchField,
 }
 
 class NexioIcon extends StatelessWidget {
@@ -117,7 +118,8 @@ class _IconPainter extends CustomPainter {
   Path _path(NexioSymbol symbol) {
     final writer = _PathWriter();
     writeSvgPathDataToPath(_pathData(symbol), writer);
-    if (symbol == NexioSymbol.arrowUpDown) {
+    if (symbol == NexioSymbol.arrowUpDown ||
+        symbol == NexioSymbol.searchField) {
       writer.path.fillType = PathFillType.evenOdd;
     }
     return writer.path;

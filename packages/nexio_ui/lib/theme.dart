@@ -67,6 +67,9 @@ ThemeData nexioTheme({
       colorScheme ??
       ColorScheme.fromSeed(seedColor: accent, brightness: brightness).copyWith(
         surface: card,
+        surfaceContainerHigh: dark
+            ? const Color(0xff242424)
+            : const Color(0xffe8e8e8),
         onSurface: ink,
         primary: accent,
         onPrimary: Colors.white,
@@ -88,7 +91,9 @@ ThemeData nexioTheme({
     cardColor: card,
     dividerColor: divider,
     dividerTheme: DividerThemeData(color: divider),
-    hintColor: scheme.onSurfaceVariant,
+    hintColor:
+        colorScheme?.onSurfaceVariant ??
+        (dark ? const Color(0xff666666) : const Color(0xffa2a2a2)),
     disabledColor: dark ? const Color(0xff666666) : const Color(0xffb2b2b2),
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,

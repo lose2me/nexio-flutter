@@ -325,16 +325,16 @@ class NexioTile extends StatelessWidget {
                     trailing!,
                   ],
                   if (chevron ?? (onTap != null && trailing == null)) ...[
-                    const SizedBox(width: 7),
+                    SizedBox(width: leading == null ? 7 : 8),
                     Align(
-                      widthFactor: .625,
+                      widthFactor: leading == null ? .625 : 1,
                       heightFactor: 1,
                       child: NexioIcon(
                         Directionality.of(context) == TextDirection.rtl
                             ? NexioSymbol.chevronBackward
                             : NexioSymbol.chevronForward,
                         color: muted,
-                        size: 16,
+                        size: leading == null ? 16 : 17,
                       ),
                     ),
                   ],
@@ -469,24 +469,34 @@ class NexioSearch extends StatelessWidget {
     onChanged: onChanged,
     onSubmitted: onSubmitted,
     textInputAction: TextInputAction.search,
+    style: const TextStyle(
+      fontSize: 17,
+      fontWeight: FontWeight.w500,
+      height: 1.3,
+    ),
     decoration: InputDecoration(
       hintText: hint,
-      hintStyle: TextStyle(color: Theme.of(context).hintColor),
+      hintStyle: TextStyle(
+        color: Theme.of(context).hintColor,
+        fontSize: 16,
+        fontWeight: FontWeight.w500,
+      ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
       isDense: true,
       prefixIcon: Center(
         widthFactor: 1,
         heightFactor: 1,
         child: Padding(
-          padding: const EdgeInsetsDirectional.only(start: 12, end: 8),
+          // Material 3 inserts another 4 dp between the icon and the field.
+          padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
           child: NexioIcon(
-            NexioSymbol.search,
+            NexioSymbol.searchField,
             size: 24,
             color: Theme.of(context).hintColor,
           ),
         ),
       ),
-      prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 45),
       suffixIcon: onClear == null
           ? null
           : IconButton(
@@ -514,8 +524,7 @@ class NexioSearch extends StatelessWidget {
       suffixIconConstraints: const BoxConstraints(maxHeight: 44, maxWidth: 48),
       filled: true,
       fillColor:
-          fillColor ??
-          Theme.of(context).colorScheme.onSurface.withValues(alpha: .055),
+          fillColor ?? Theme.of(context).colorScheme.surfaceContainerHigh,
       border: OutlineInputBorder(
         borderSide: BorderSide.none,
         borderRadius: BorderRadius.circular(40),

@@ -5,6 +5,65 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
+  testWidgets(
+    'settings entries reserve a full chevron without changing plain preference rows',
+    (t) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                NexioTile(
+                  'Home',
+                  leading: const SizedBox.square(dimension: 28),
+                  onTap: () {},
+                ),
+                NexioTile('Settings', onTap: () {}),
+              ],
+            ),
+          ),
+        ),
+      );
+      final icons = find.byType(NexioIcon);
+      final tiles = find.byType(NexioTile);
+      expect(t.getRect(tiles.first).right - t.getCenter(icons.first).dx, 21.5);
+      expect(t.getSize(icons.first), const Size.square(17));
+      expect(t.getRect(tiles.last).right - t.getCenter(icons.last).dx, 21);
+      expect(t.getSize(icons.last), const Size.square(16));
+    },
+  );
+
+  testWidgets('search aligns input and label and respects large text', (
+    t,
+  ) async {
+    for (final scale in [1.0, 1.6]) {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: nexioTheme(),
+          home: Scaffold(
+            body: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+              child: const SizedBox(
+                width: 320,
+                child: NexioSearch(hint: '搜索设置项'),
+              ),
+            ),
+          ),
+        ),
+      );
+      final box = t.getRect(find.byType(NexioSearch));
+      expect(box.height, scale == 1 ? equals(45) : greaterThan(45));
+      expect(t.getTopLeft(find.text('搜索设置项')).dx - box.left, 44);
+      expect(t.getTopLeft(find.byType(EditableText)).dx - box.left, 44);
+      final field = t.widget<TextField>(find.byType(TextField));
+      expect(field.style!.fontWeight, FontWeight.w500);
+      expect(field.style!.fontSize, 17);
+      expect(field.decoration!.hintStyle!.fontSize, 16);
+      expect(field.decoration!.hintStyle!.color, const Color(0xffa2a2a2));
+      expect(field.decoration!.fillColor, const Color(0xffe8e8e8));
+    }
+  });
+
   testWidgets('preferences use separate summary and action colors', (t) async {
     final custom = ColorScheme.fromSeed(seedColor: Colors.deepPurple);
     for (final (theme, summary, action) in [
