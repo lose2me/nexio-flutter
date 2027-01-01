@@ -386,6 +386,7 @@ class NexioButton extends StatelessWidget {
     required this.onPressed,
     this.primary = true,
     this.flat = false,
+    this.fontWeight,
     this.color,
     this.foregroundColor,
     this.icon,
@@ -396,6 +397,9 @@ class NexioButton extends StatelessWidget {
 
   /// A compact continuous corner and flat fill, suitable for paired dialog actions.
   final bool flat;
+
+  /// Defaults to medium on flat actions and semibold on filled actions.
+  final FontWeight? fontWeight;
   final Color? color, foregroundColor;
   final IconData? icon;
   @override
@@ -460,7 +464,9 @@ class NexioButton extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 17,
-                      fontWeight: flat ? FontWeight.w500 : FontWeight.w600,
+                      fontWeight:
+                          fontWeight ??
+                          (flat ? FontWeight.w500 : FontWeight.w600),
                       color: fg.withValues(alpha: onPressed == null ? .38 : 1),
                     ),
                   ),

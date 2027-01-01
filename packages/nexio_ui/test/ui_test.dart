@@ -6,6 +6,45 @@ import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
   testWidgets(
+    'secondary actions can use body weight without changing dialog labels',
+    (t) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(1.6)),
+              child: SizedBox(
+                width: 170,
+                child: Column(
+                  children: [
+                    const NexioButton(
+                      'Import calendar',
+                      primary: false,
+                      flat: true,
+                      fontWeight: FontWeight.normal,
+                      onPressed: null,
+                    ),
+                    NexioButton('OK', flat: true, onPressed: () {}),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final ordinary = t.widget<Text>(find.text('Import calendar')).style!;
+      expect(ordinary.fontWeight, FontWeight.normal);
+      expect(ordinary.color!.a, closeTo(.38, .005));
+      expect(
+        t.widget<Text>(find.text('OK')).style!.fontWeight,
+        FontWeight.w500,
+      );
+      expect(t.getSize(find.byType(NexioButton).first).height, greaterThan(50));
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'settings entries reserve a full chevron without changing plain preference rows',
     (t) async {
       await t.pumpWidget(
