@@ -69,7 +69,7 @@ NexioBar(
 )
 ```
 
-数字滚轮使用 `NexioPickerController(min: 0, max: 23, initial: 8, wrap: true)` 和 `NexioNumberPicker(controller: hour, label: '小时')`。设置 `axis: Axis.horizontal` 可横向滚动，左右键与阅读方向一致。确认时读取 `hour.value` 即可获取滚动中最靠近中心的值。传入 `enabled: false` 可保留选中值并暂停滚动、键盘和无障碍调节。页面销毁时调用 `hour.dispose()`。
+数字滚轮使用 `NexioPickerController(min: 0, max: 23, initial: 8, wrap: true)` 和 `NexioNumberPicker(controller: hour, label: '小时')`。设置 `axis: Axis.horizontal` 可横向滚动，左右键与阅读方向一致。松手后滚轮先减速再吸附到整行，再次触摸可随时打断。窗口或行高变化时保留选中的值。确认时读取 `hour.value` 即可获取滚动中最靠近中心的值。传入 `enabled: false` 可保留选中值并暂停滚动、键盘和无障碍调节。页面销毁时调用 `hour.dispose()`。
 
 `NexioMorphMenu` 从触发按钮展开，支持点击、长按拖选和逐层返回。展开后可以直接滑选，移出或取消时不执行操作。超出可用高度的菜单保留滚动。通过 `group` 提供第二层选项，在标题处停留半秒切换层级。`surfaceBuilder` 接收面板圆角和 `NexioMenuPanel`，用 `panel.progress` 让背景跟随展开进度变化。
 

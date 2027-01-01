@@ -91,6 +91,131 @@ void main() {
     await t.pumpAndSettle();
     expect(c.value, inInclusiveRange(12, 60));
   });
+  testWidgets('row-based coast joins the spring without a speed jump', (
+    t,
+  ) async {
+    final c = NexioPickerController(min: 1, max: 30, initial: 14);
+    await show(t, c);
+    final physics = t
+        .widget<ListWheelScrollView>(find.byType(ListWheelScrollView))
+        .physics!;
+    for (final direction in [-1, 1]) {
+      // 6.8 rows/s projects just past .8 rows, then the spring
+      // finishes the remaining distance to the next value.
+      final motion = physics.createBallisticSimulation(
+        c.position,
+        direction * 6.8 * 60,
+      )!;
+      const meet = .165035;
+      expect(motion.dx(meet), closeTo(direction * 3.4 * 60, .3));
+      expect(motion.dx(meet - .0001), closeTo(motion.dx(meet + .0001), 1));
+      expect(
+        motion.x(meet),
+        closeTo(c.offset + direction * 60 * (6.8 - 3.4) / 4.2, .1),
+      );
+      expect(motion.isDone(1), isTrue);
+      expect(motion.x(1), c.offset + direction * 60);
+    }
+  });
+
+  testWidgets('a fast snap does not briefly select the next row', (t) async {
+    final c = NexioPickerController(min: 1, max: 30, initial: 14);
+    await show(t, c);
+    final physics = t
+        .widget<ListWheelScrollView>(find.byType(ListWheelScrollView))
+        .physics!;
+    for (final direction in [-1, 1]) {
+      final motion = physics.createBallisticSimulation(
+        c.position,
+        direction * 13.8 * 60,
+      )!;
+      // 2.48 rows at release should settle on 2 and stay clear of 3.
+      final target = c.offset + direction * 2 * 60;
+      for (var i = 0; i < 90; i++) {
+        expect((motion.x(i / 90) - target) * direction, lessThan(6));
+      }
+      expect(motion.x(1), target);
+    }
+  });
+
+  for (final axis in Axis.values) {
+    testWidgets(
+      'resizing a $axis wheel preserves selection and snap distance',
+      (t) async {
+        final c = NexioPickerController(min: 1, max: 20, initial: 11);
+        addTearDown(c.dispose);
+        final changes = <int>[];
+        Future<void> resize(double size) async {
+          await t.pumpWidget(
+            MaterialApp(
+              home: Center(
+                child: SizedBox(
+                  width: size * 3,
+                  child: NexioNumberPicker(
+                    controller: c,
+                    axis: axis,
+                    itemHeight: axis == Axis.horizontal ? 56 : size,
+                    onChanged: changes.add,
+                    haptics: false,
+                  ),
+                ),
+              ),
+            ),
+          );
+          expect(c.value, 11);
+          await t.pumpAndSettle();
+          expect(c.value, 11);
+        }
+
+        await resize(60);
+        await resize(92);
+        if (axis == Axis.horizontal) await resize(0);
+        await resize(44);
+        expect(changes, isEmpty);
+        await t.drag(
+          find.byType(NexioNumberPicker),
+          axis == Axis.horizontal ? const Offset(-37, 0) : const Offset(0, -37),
+        );
+        await t.pumpAndSettle();
+        expect(c.value, 12);
+        expect(c.offset, closeTo(44 * 11, .1));
+        expect(changes, [12]);
+      },
+    );
+  }
+
+  testWidgets('a second touch stops the coast and finite ends do not wrap', (
+    t,
+  ) async {
+    final c = NexioPickerController(min: 1, max: 30, initial: 14);
+    await show(t, c);
+    final list = find.byType(ListWheelScrollView);
+    await t.fling(list, const Offset(0, -82), 1220);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 65));
+    final caught = c.offset;
+    final touch = await t.startGesture(t.getCenter(list));
+    await t.pump(const Duration(milliseconds: 280));
+    expect(c.offset, closeTo(caught, .1));
+    await touch.moveBy(const Offset(0, 31));
+    await t.pump();
+    await touch.moveBy(const Offset(0, 54));
+    await touch.up();
+    await t.pumpAndSettle();
+    expect(c.offset, lessThan(caught));
+    c.jumpToValue(2);
+    await t.pump();
+    await t.fling(list, const Offset(0, 80), 1500);
+    await t.pumpAndSettle();
+    expect(c.value, c.min);
+    expect(c.offset, 0);
+    c.jumpToValue(29);
+    await t.pump();
+    await t.fling(list, const Offset(0, -80), 1500);
+    await t.pumpAndSettle();
+    expect(c.value, c.max);
+    expect(c.offset, c.position.maxScrollExtent);
+  });
   testWidgets('arrow keys and accessibility actions respect finite limits', (
     t,
   ) async {

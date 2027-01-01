@@ -81,6 +81,8 @@ class NexioNumberPicker extends StatefulWidget {
 
 class _NumberPickerState extends State<NexioNumberPicker> {
   bool focused = false;
+  double _extent = 0;
+
   String text(int number) => widget.format?.call(number) ?? '$number';
   @override
   Widget build(BuildContext context) {
@@ -88,7 +90,7 @@ class _NumberPickerState extends State<NexioNumberPicker> {
     final font =
         widget.textStyle ??
         TextStyle(
-          fontSize: 20,
+          fontSize: 24,
           fontWeight: FontWeight.w600,
           color: Theme.of(context).colorScheme.onSurface,
         );
@@ -109,12 +111,11 @@ class _NumberPickerState extends State<NexioNumberPicker> {
         controller: wheel,
         itemExtent: extent,
         physics: widget.enabled
-            ? const FixedExtentScrollPhysics()
+            ? _PickerPhysics(this)
             : const NeverScrollableScrollPhysics(),
-        diameterRatio: 4,
-        magnification: 1.135,
-        useMagnifier: true,
-        overAndUnderCenterOpacity: .20,
+        // A nearly flat viewport keeps the labels on their row centres.
+        // Scale and fade the entire glyph as it moves through the wheel.
+        diameterRatio: 100,
         onSelectedItemChanged: (i) {
           if (!widget.enabled) return;
           if (widget.haptics) HapticFeedback.selectionClick();
@@ -123,14 +124,29 @@ class _NumberPickerState extends State<NexioNumberPicker> {
         },
         childDelegate: ListWheelChildBuilderDelegate(
           childCount: wheel.wrap && wheel.length > 1 ? null : wheel.length,
-          builder: (context, index) => orient(
-            -turn,
-            Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(text(wheel.at(index)), style: font, maxLines: 1),
+          builder: (context, index) => AnimatedBuilder(
+            animation: wheel,
+            child: orient(
+              -turn,
+              Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(text(wheel.at(index)), style: font, maxLines: 1),
+                ),
               ),
             ),
+            builder: (context, child) {
+              final distance = (index - wheel.offset / extent).abs();
+              final t = math.min(1.0, 2 * distance / widget.visibleItems);
+              final scale = 1 - .2 * t;
+              return Transform.scale(
+                scale: scale,
+                child: Opacity(
+                  opacity: (1 - t) * (1 - .5 * t) * scale,
+                  child: child,
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -176,19 +192,27 @@ class _NumberPickerState extends State<NexioNumberPicker> {
                         )
                       : null,
                 ),
-                child: horizontal
-                    ? LayoutBuilder(
-                        builder: (context, box) {
-                          final width = box.hasBoundedWidth
-                              ? box.maxWidth
-                              : widget.itemHeight * widget.visibleItems;
-                          return SizedBox(
-                            width: width,
-                            child: list(width / widget.visibleItems),
-                          );
-                        },
-                      )
-                    : list(widget.itemHeight),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final width = box.hasBoundedWidth && box.maxWidth > 0
+                        ? box.maxWidth
+                        : widget.itemHeight * widget.visibleItems;
+                    final extent = horizontal
+                        ? width / widget.visibleItems
+                        : widget.itemHeight;
+                    // FixedExtentScrollController keeps pixels on resize. Correct
+                    // the row coordinate during layout, before the first paint.
+                    if (_extent > 0 && _extent != extent && wheel.hasClients) {
+                      wheel.position.correctPixels(
+                        wheel.offset * extent / _extent,
+                      );
+                    }
+                    _extent = extent;
+                    return horizontal
+                        ? SizedBox(width: width, child: list(extent))
+                        : list(extent);
+                  },
+                ),
               ),
             ),
           ),
@@ -196,4 +220,90 @@ class _NumberPickerState extends State<NexioNumberPicker> {
       ),
     );
   }
+}
+
+/// Match the Android picker in row units, so a fling across a 44 dp row
+/// and one across a 60 dp row coast the same number of items.
+class _PickerPhysics extends ClampingScrollPhysics {
+  const _PickerPhysics(this._picker, {super.parent});
+
+  final _NumberPickerState _picker;
+  static const _decay = 4.2;
+  static final _snap = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 200,
+    ratio: .78,
+  );
+
+  @override
+  _PickerPhysics applyTo(ScrollPhysics? ancestor) =>
+      _PickerPhysics(_picker, parent: buildParent(ancestor));
+
+  @override
+  Simulation? createBallisticSimulation(
+    ScrollMetrics position,
+    double velocity,
+  ) {
+    final tolerance = toleranceFor(position);
+    final start = position.pixels;
+    final extent = _picker._extent;
+    final cutoff = 3.4 * extent;
+    final travel = math.max(0.0, velocity.abs() - cutoff) / _decay;
+    final raw = start + velocity.sign * travel;
+    final target = ((raw / extent).round() * extent).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (velocity.abs() < tolerance.velocity &&
+        (target - start).abs() < tolerance.distance) {
+      return null;
+    }
+    // Leave the last tenth of a row to the spring. Coasting past the
+    // selected centre makes the next number light up, then roll back.
+    final room = (target - start) * velocity.sign - .1 * extent;
+    final speed = math.min(
+      velocity.abs(),
+      cutoff + _decay * math.max(0.0, room),
+    );
+    ScrollSpringSimulation snap(double at, double velocity) =>
+        ScrollSpringSimulation(
+          _snap,
+          at,
+          target,
+          velocity,
+          tolerance: tolerance,
+        );
+
+    if (speed <= cutoff) return snap(start, velocity.sign * speed);
+    final coast = FrictionSimulation(
+      math.exp(-_decay),
+      start,
+      velocity.sign * speed,
+    );
+    final duration = math.log(speed / cutoff) / _decay;
+    return _PickerFling(
+      coast,
+      duration,
+      snap(coast.x(duration), coast.dx(duration)),
+    );
+  }
+}
+
+class _PickerFling extends Simulation {
+  _PickerFling(this.coast, this.duration, this.snap);
+
+  final FrictionSimulation coast;
+  final double duration;
+  final ScrollSpringSimulation snap;
+
+  @override
+  double x(double time) =>
+      time < duration ? coast.x(time) : snap.x(time - duration);
+
+  @override
+  double dx(double time) =>
+      time < duration ? coast.dx(time) : snap.dx(time - duration);
+
+  @override
+  bool isDone(double time) => time >= duration && snap.isDone(time - duration);
 }

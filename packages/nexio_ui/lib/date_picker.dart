@@ -77,7 +77,7 @@ class NexioDatePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = TextStyle(
-      fontSize: 20,
+      fontSize: 24,
       fontWeight: FontWeight.w600,
       color: Theme.of(context).colorScheme.onSurface,
     );
@@ -108,7 +108,7 @@ class NexioDatePicker extends StatelessWidget {
       for (final i in samples) {
         painter.text = TextSpan(text: text(field, i), style: style);
         painter.layout();
-        width = math.max(width, painter.width * 1.135);
+        width = math.max(width, painter.width);
       }
       return width;
     }
