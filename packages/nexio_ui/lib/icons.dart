@@ -68,6 +68,7 @@ enum NexioSymbol {
   recent,
   contactsCircle,
   searchField,
+  preferenceArrow,
 }
 
 class NexioIcon extends StatelessWidget {

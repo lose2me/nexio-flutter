@@ -26,12 +26,48 @@ void main() {
       );
       final icons = find.byType(NexioIcon);
       final tiles = find.byType(NexioTile);
+      expect(
+        t.widget<NexioIcon>(icons.first).symbol,
+        NexioSymbol.chevronForward,
+      );
+      expect(
+        t.widget<NexioIcon>(icons.last).symbol,
+        NexioSymbol.preferenceArrow,
+      );
       expect(t.getRect(tiles.first).right - t.getCenter(icons.first).dx, 21.5);
       expect(t.getSize(icons.first), const Size.square(17));
       expect(t.getRect(tiles.last).right - t.getCenter(icons.last).dx, 21);
       expect(t.getSize(icons.last), const Size.square(16));
     },
   );
+
+  testWidgets('plain preference values leave 8 dp before a mirrored arrow', (
+    t,
+  ) async {
+    for (final direction in TextDirection.values) {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Directionality(
+              textDirection: direction,
+              child: NexioTile('开始上课日期', detail: '2026/12/21', onTap: () {}),
+            ),
+          ),
+        ),
+      );
+      final arrow = find.byType(NexioIcon);
+      final value = find.text('2026/12/21');
+      final rect = t.getRect(value);
+      final center = t.getCenter(arrow);
+      final ltr = direction == TextDirection.ltr;
+      expect(ltr ? center.dx - rect.right : rect.left - center.dx, 8 + 5);
+      expect(t.widget<Text>(value).style?.fontSize, 14.5);
+      expect(t.widget<Text>(value).style?.letterSpacing, 0);
+      final icon = t.renderObject<RenderBox>(arrow);
+      final start = icon.localToGlobal(Offset.zero);
+      expect(start.dx < center.dx, ltr);
+    }
+  });
 
   testWidgets('search aligns input and label and respects large text', (
     t,

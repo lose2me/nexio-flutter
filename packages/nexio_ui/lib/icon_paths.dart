@@ -5,6 +5,13 @@ part of 'icons.dart';
 
 // Standard SVG path data in a 24 × 24 viewport.
 String _pathData(NexioSymbol symbol) => switch (symbol) {
+  // Basic.ArrowRight occupies the middle 10 dp of a 16 dp square.
+  NexioSymbol.preferenceArrow =>
+    'M6.975 2.2035C7.3935 1.785 8.0715 1.785 8.49 2.2035L17.5815 11.295'
+        'C18 11.7135 18 12.3915 17.5815 12.81L8.49 21.9015'
+        'C8.0715 22.32 7.3935 22.32 6.975 21.9015'
+        'C6.5565 21.483 6.5565 20.805 6.975 20.3865L15.3075 12.0525L6.975 3.7185'
+        'C6.5565 3.3 6.5565 2.622 6.975 2.2035Z',
   NexioSymbol.favoritesFill =>
     'M12.505 4.314L12.413 4.388L12.211 4.59Q11.991 4.81 11.789 4.59'
         'Q11.66 4.443 11.495 4.314Q10.724 3.69 9.778 3.341'

@@ -18,6 +18,8 @@ import 'package:nexio_ui/nexio_ui.dart';
 return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", onTap: () {})]);
 ```
 
+`NexioTile` 在普通设置行使用 10 × 16 的箭头，传入 `leading` 时改用 17 的导航图标。两者均跟随文字方向。
+
 `NexioPress` 在触摸开始时显示按压反馈，滑动或取消会复位，点击和长按由 Flutter 手势系统判定。开启减少动态效果后保留操作并关闭缩放。
 
 `NexioShortcutBar(items: [NexioShortcut(NexioSymbol.paste, "粘贴", paste)])` 支持横向滑选。松手执行当前项，移出或取消时不执行。用 `NexioShortcutBar.widthFor(n)` 计算浮层宽度。设 `showLabels: true` 可显示带文字的编辑栏。回调传 `null` 会禁用该项，`surfaceBuilder` 可包裹跟随滑动的玻璃背景。

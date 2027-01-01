@@ -226,6 +226,24 @@ class NexioTile extends StatelessWidget {
 
   /// Maximum share for the detail, relative to three shares for the title.
   final int detailFlex;
+
+  Widget _arrow(BuildContext context, Color color) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    if (leading != null) {
+      return NexioIcon(
+        rtl ? NexioSymbol.chevronBackward : NexioSymbol.chevronForward,
+        color: color,
+        size: 17,
+      );
+    }
+    final icon = NexioIcon(NexioSymbol.preferenceArrow, color: color, size: 16);
+    return Align(
+      widthFactor: 10 / 16,
+      heightFactor: 1,
+      child: rtl ? Transform.flip(flipX: true, child: icon) : icon,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -247,6 +265,7 @@ class NexioTile extends StatelessWidget {
                           : theme.colorScheme.onSurface),
             fontSize: 17,
             height: 1.32,
+            letterSpacing: 0,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -255,7 +274,12 @@ class NexioTile extends StatelessWidget {
             padding: const EdgeInsets.only(top: 2),
             child: Text(
               subtitle!,
-              style: TextStyle(color: summary, fontSize: 14, height: 1.3),
+              style: TextStyle(
+                color: summary,
+                fontSize: 14,
+                height: 1.3,
+                letterSpacing: 0,
+              ),
             ),
           ),
       ],
@@ -278,7 +302,8 @@ class NexioTile extends StatelessWidget {
                       detail!,
                       style: TextStyle(
                         color: enabled ? detailColor ?? muted : muted,
-                        fontSize: 15,
+                        fontSize: 14.5,
+                        letterSpacing: 0,
                       ),
                       textAlign: TextAlign.end,
                       maxLines: 2,
@@ -325,18 +350,8 @@ class NexioTile extends StatelessWidget {
                     trailing!,
                   ],
                   if (chevron ?? (onTap != null && trailing == null)) ...[
-                    SizedBox(width: leading == null ? 7 : 8),
-                    Align(
-                      widthFactor: leading == null ? .625 : 1,
-                      heightFactor: 1,
-                      child: NexioIcon(
-                        Directionality.of(context) == TextDirection.rtl
-                            ? NexioSymbol.chevronBackward
-                            : NexioSymbol.chevronForward,
-                        color: muted,
-                        size: leading == null ? 16 : 17,
-                      ),
-                    ),
+                    const SizedBox(width: 8),
+                    _arrow(context, muted),
                   ],
                 ],
               ),
