@@ -33,7 +33,9 @@ return const SoftGlass(radius: 28, blur: 14, refraction: 9, child: SizedBox(widt
 
 多张卡片共用静态壁纸时，用 `GlassBackdrop` 包住背景与前景，在卡片上设置 `useSharedBackdrop: true` 并保持两处 `blur` 相同。滚动和翻页自动对齐，额外的平移或缩放动画传给 `motion`。图片首帧尚未解码时设置 `loading: true`，卡片会保留内容和手势，跳过对空背景的模糊和折射。背景加载完成后取消 `loading`，裁剪或换图后更新 `revision`，播放动图时设 `enabled: false`。需要折射下方内容的浮层保留默认实时滤镜。
 
-自 Flutter 3.41 起，可以用 `GlassBackdrop(usePyramid: true)` 为共享壁纸上的柔光或液态卡片启用分层采样。卡片需设置 `card: true` 与 `useSharedBackdrop: true`。加载图片时预取着色器，在共享纹理就绪前跳过每张卡片的独立滤镜。顶栏可通过 `GlassBackdrop.isLoadingOf(context)` 判断背景是否已就绪。背景变化时 GPU 生成七级纹理，仅保留当前模糊半径对应的相邻层和一张低分辨率亮度参考图。卡片滚动时复用纹理，关闭折射仍保留调色。普通悬浮控件无需开启此选项。
+自 Flutter 3.41 起，可以用 `GlassBackdrop(usePyramid: true)` 为共享壁纸上的柔光或液态卡片启用分层采样。卡片需设置 `card: true` 与 `useSharedBackdrop: true`。加载图片时预取着色器，在共享纹理就绪前跳过每张卡片的独立滤镜。顶栏可通过 `GlassBackdrop.isLoadingOf(context)` 判断背景是否已就绪。
+
+背景变化时 GPU 生成七级纹理，仅保留当前模糊半径对应的相邻层和一张低分辨率亮度参考图。卡片滚动时复用纹理，关闭折射仍保留调色。共享纹理就绪后，着色器负责边缘高光和透明度过渡，无需额外描边。普通悬浮控件无需开启此选项。
 
 用 `GlassBud(visible: active, size: const Size(76, 44), child: content)` 为按钮添加弹出和收回动效。切换时保留组件，修改 `visible` 即可。侧向弹出的图标用 `control: GlassControl.button` 匹配旁边的按钮。指定 `accent` 后，按钮保持固定颜色，文字只做淡入，弹出过程中复用同一个玻璃滤镜。设置 `neighbor` 为相对于按钮静止位置左上角的底栏矩形，两者靠近时会短暂融合。也可在 `Stack` 的最后一层用 `GlassMelt` 连接两块胶囊。
 

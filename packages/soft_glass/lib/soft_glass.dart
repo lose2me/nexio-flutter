@@ -343,7 +343,8 @@ class _GlassState extends State<SoftGlass> {
                     ),
             ),
             child: CustomPaint(
-              foregroundPainter: !rim || shaded
+              // Both the control and shared card shaders paint their own rim.
+              foregroundPainter: !rim || shaded || pyramid != null
                   ? null
                   : _Rim(
                       borderRadius,

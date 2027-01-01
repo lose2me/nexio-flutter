@@ -53,10 +53,9 @@ vec4 drawMaterial(vec2 p, vec2 size, float density, float edgePx,
         float t = max(.01, sqrt(x));
         float u = .5 + t * .5;
         float cap = 2.0 - 2.0 * bevel(u);
-        if (live) {
-            float end = 2.0 * bevel(.5 + .5 * sqrt(3.0 / edgePx)) - 1.0;
-            alpha = smoothstep(0.0, end, 1.0 - cap);
-        }
+        // Fade the outer three physical pixels on both cards and controls.
+        float end = 2.0 * bevel(.5 + .5 * sqrt(3.0 / edgePx)) - 1.0;
+        alpha = smoothstep(0.0, end, 1.0 - cap);
         float wave = cap*cap*cap*cap;
         float a = u * (1.0-u);
         float slope = min(64.0, 60.0 * cap*cap*cap * a*a / t);

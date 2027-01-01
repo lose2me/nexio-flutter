@@ -49,6 +49,7 @@ void main() {
                     overlay,
                     const SoftGlass(
                       key: ValueKey('shared'),
+                      card: true,
                       useSharedBackdrop: true,
                       blur: 6,
                       child: TextField(),
@@ -92,8 +93,15 @@ void main() {
         expect(hasLive('different'), isTrue);
       }
 
+      final paintedRim = find.byWidgetPredicate(
+        (widget) =>
+            widget is CustomPaint &&
+            widget.child is TextField &&
+            widget.foregroundPainter != null,
+      );
       await tester.pumpWidget(scene(enabled: false));
       expect(hasLive('shared'), isTrue);
+      expect(paintedRim, findsOneWidget);
       await tester.enterText(find.byType(TextField), 'draft');
       await tester.pumpWidget(scene(loading: true, pyramid: true));
       expect(loadingBackdrop, isTrue);
@@ -105,6 +113,7 @@ void main() {
       await tester.pumpWidget(scene());
       await ready();
       expect(motion.observed, isTrue);
+      expect(paintedRim, findsOneWidget);
       motion.value++;
       await tester.pump();
       await tester.pumpWidget(scene(revision: 1));
@@ -114,9 +123,12 @@ void main() {
       expect(hasLive('live'), isTrue);
       await ready();
       expect(motion.observed, isTrue);
+      // The shared card shader now owns the highlight.
+      expect(paintedRim, findsNothing);
       await tester.pumpWidget(scene(revision: 3, pyramid: true));
       await tester.pumpWidget(scene(revision: 4));
       await ready();
+      expect(paintedRim, findsOneWidget);
       expect(find.text('draft'), findsOneWidget);
       await tester.pumpWidget(scene(revision: 5, pyramid: true));
       expect(loadingBackdrop, isTrue);
