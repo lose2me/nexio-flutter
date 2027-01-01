@@ -8,10 +8,15 @@ class NexioTopBarMaterial extends StatefulWidget {
     super.key,
     required this.child,
     this.threshold = 10,
+    this.backgroundOffset = 0,
   }) : assert(threshold >= 0);
 
   final Widget child;
   final double threshold;
+
+  /// Scroll offset of a list temporarily covered by another viewport.
+  /// The bar stays raised while either the list or the overlay is scrolled.
+  final double backgroundOffset;
 
   static Animation<double> progressOf(BuildContext context) =>
       _TopBarScope.of(context)?.progress.view ?? kAlwaysDismissedAnimation;
@@ -55,7 +60,10 @@ class _TopBarState extends State<NexioTopBarMaterial>
   @override
   void didUpdateWidget(NexioTopBarMaterial oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.threshold != widget.threshold) settle();
+    if (oldWidget.threshold != widget.threshold ||
+        oldWidget.backgroundOffset != widget.backgroundOffset) {
+      settle();
+    }
   }
 
   void update(Object source, double? pixels) {
@@ -69,7 +77,9 @@ class _TopBarState extends State<NexioTopBarMaterial>
   }
 
   void settle() {
-    final next = positions.values.any((v) => v > widget.threshold);
+    final next =
+        widget.backgroundOffset > widget.threshold ||
+        positions.values.any((v) => v > widget.threshold);
     if (next == visible) return;
     final initial = visible == null;
     visible = next;

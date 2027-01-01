@@ -38,6 +38,8 @@ return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", on
 
 `NexioFlowBackground(colors: palette, seconds: clock)` 使用六个颜色和四个移动光点绘制背景。传入按秒计时的 `ValueListenable<double>`，页面被遮挡时可暂停同一个时钟。用 `NexioFlowMotion` 调整光点位置、半径、漂移速度和换色周期。`NexioFlowBackground.os3(seconds: clock, dark: dark, tablet: tablet)` 按设备和外观选择 NexioUI 原版的三组渐变色。
 
+`NexioFlowInk` 让文字或图标随背景的光斑变色。将同一个 `NexioFlowBackground` 实例传给 `background`，用 `viewport` 和 `topCenter` 指定背景大小与内容顶部中心在背景中的位置。关闭动画后，文字和背景会一起停在当前相位。
+
 `NexioProgressBar(progress: .6)` 显示带锥形光效的进度条，传入 `null` 时收成细线。组件会跟随文字方向和系统减少动态效果设置。
 
 `NexioContentColors.of(context)` 提供说明文字色 `summary` 和操作图标色 `actions`，支持明暗主题与系统配色。
@@ -105,4 +107,4 @@ NexioMorphMenu(
 
 `NexioMorphTransition` 让卡片从点按位置展开并在返回时收起。将全局逻辑像素矩形传入 `anchor`，将路由动画传入 `animation`。多张卡片可用 `index` 和 `count` 错开时间，已有弹簧曲线时可设 `preEased: true`。对文字卡片可将 `containColor` 设为卡片底色，展开时所有文字会随可用区域缩放。
 
-固定顶栏和内容区放入同一个 `NexioTopBarMaterial`，用 `NexioTopBarScroll` 包住纵向列表。列表滚过 10 个逻辑像素后，顶栏遮罩和按钮可通过 `FadeTransition(opacity: NexioTopBarMaterial.progressOf(context), child: ...)` 同步显现。多栏可分别滚动，缓存的非当前页设为 `active: false`。
+固定顶栏和内容区放入同一个 `NexioTopBarMaterial`，用 `NexioTopBarScroll` 包住纵向列表。列表滚过 10 个逻辑像素后，顶栏遮罩和按钮可通过 `FadeTransition(opacity: NexioTopBarMaterial.progressOf(context), child: ...)` 同步显现。多栏可分别滚动，缓存的非当前页设为 `active: false`。搜索结果覆盖已滚动的列表时，可用 `backgroundOffset` 保留原列表位置对应的顶栏材质。

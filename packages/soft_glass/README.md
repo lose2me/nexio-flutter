@@ -39,4 +39,6 @@ return const SoftGlass(radius: 28, blur: 14, refraction: 9, child: SizedBox(widt
 
 用 `GlassBud(visible: active, size: const Size(76, 44), child: content)` 为按钮添加弹出和收回动效。切换时保留组件，修改 `visible` 即可。侧向弹出的图标用 `control: GlassControl.button` 匹配旁边的按钮。指定 `accent` 后，按钮保持固定颜色，文字只做淡入，弹出过程中复用同一个玻璃滤镜。设置 `neighbor` 为相对于按钮静止位置左上角的底栏矩形，两者靠近时会短暂融合。也可在 `Stack` 的最后一层用 `GlassMelt` 连接两块胶囊。
 
+`GlassBud.trailing` 让搜索框等面板与侧边按钮共用同一条弹簧曲线。`panel` 在收起时保留焦点和输入文字，`spacing` 控制按钮两侧的间隙。
+
 仅覆盖课表应用使用的组件，不提供 Kotlin 库的全部 API。

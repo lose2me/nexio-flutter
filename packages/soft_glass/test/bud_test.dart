@@ -41,6 +41,80 @@ void main() {
     ),
   );
   final label = find.text('Now');
+  for (final direction in TextDirection.values) {
+    testWidgets('trailing action follows its panel in $direction', (t) async {
+      final field = find.byType(TextField);
+      final action = find.text('Cancel');
+      var taps = 0;
+      Widget search(bool visible, {bool reduced = false}) => MaterialApp(
+        home: Material(
+          child: MediaQuery(
+            data: MediaQueryData(disableAnimations: reduced),
+            child: Directionality(
+              textDirection: direction,
+              child: Center(
+                child: SizedBox(
+                  width: 310,
+                  child: GlassBud.trailing(
+                    visible: visible,
+                    material: GlassMaterial.solid,
+                    size: const Size.square(50),
+                    spacing: const EdgeInsetsDirectional.only(
+                      start: 10,
+                      end: 2,
+                    ),
+                    panel: const SizedBox(height: 50, child: TextField()),
+                    child: GestureDetector(
+                      onTap: () => taps++,
+                      behavior: HitTestBehavior.opaque,
+                      child: Center(child: Text('Cancel')),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpWidget(search(false));
+      final initial = t.getRect(field);
+      await t.enterText(field, 'test');
+      final editable = t.state<EditableTextState>(find.byType(EditableText));
+      await t.pumpWidget(search(true));
+      await t.pump(const Duration(milliseconds: 85));
+      final partial = t.getRect(field);
+      expect(partial.width, inExclusiveRange(248, 310));
+      expect(action.hitTestable(), findsNothing);
+      await t.pumpWidget(search(false));
+      await t.pump(const Duration(milliseconds: 50));
+      await t.pumpWidget(search(true));
+      await t.pumpAndSettle();
+      expect(t.getSize(field).width, 248);
+      final left = direction == TextDirection.ltr;
+      expect(
+        t.getCenter(action).dx,
+        left ? initial.right - 27 : initial.left + 27,
+      );
+      expect(
+        t.state<EditableTextState>(find.byType(EditableText)),
+        same(editable),
+      );
+      expect(editable.widget.focusNode.hasFocus, isTrue);
+      expect(find.text('test'), findsOneWidget);
+      await t.tap(action);
+      expect(taps, 1);
+      await t.pumpWidget(search(false));
+      await t.pump(const Duration(milliseconds: 25));
+      expect(action.hitTestable(), findsNothing);
+      await t.pumpWidget(search(false, reduced: true));
+      expect(t.getRect(field), initial);
+      expect(action, findsNothing);
+      await t.pumpWidget(search(true, reduced: true));
+      expect(t.getSize(field).width, 248);
+      await t.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('the liquid lens stays mounted across changing spring frames', (
     t,
   ) async {

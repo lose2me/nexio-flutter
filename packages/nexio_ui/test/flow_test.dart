@@ -4,6 +4,62 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
+  testWidgets('flow ink follows the clock while leaving its child mounted', (
+    t,
+  ) async {
+    final clock = ValueNotifier(0.0);
+    addTearDown(clock.dispose);
+    var builds = 0;
+    Widget page({required bool dark, bool still = false}) => MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: still),
+        child: Center(
+          child: NexioFlowInk(
+            viewport: const Size(320, 680),
+            topCenter: const Offset(160, 200),
+            background: NexioFlowBackground.os3(
+              seconds: clock,
+              dark: dark,
+              tablet: false,
+            ),
+            dark: dark,
+            child: Builder(
+              builder: (context) {
+                builds++;
+                return const SizedBox(
+                  width: 216,
+                  child: FittedBox(child: Text('Title')),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final dark in [false, true]) {
+      await t.pumpWidget(page(dark: dark));
+      await t.pumpAndSettle();
+      expect(find.text('Title'), findsOneWidget);
+      expect(find.byType(ShaderMask), findsOneWidget);
+      final count = builds;
+      clock.value += 1;
+      expect(t.binding.hasScheduledFrame, isTrue);
+      await t.pump();
+      expect(builds, count);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(page(dark: dark, still: true));
+      await t.pumpAndSettle();
+      clock.value += 1;
+      expect(t.binding.hasScheduledFrame, isFalse);
+    }
+    await t.pumpWidget(page(dark: true));
+    await t.pumpAndSettle();
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pumpAndSettle();
+    clock.value += 1;
+    expect(t.binding.hasScheduledFrame, isFalse);
+  });
+
   testWidgets(
     'OS3 selects independent phone and tablet palettes with the same phase',
     (t) async {

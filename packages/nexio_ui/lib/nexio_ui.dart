@@ -493,6 +493,20 @@ class NexioSearch extends StatelessWidget {
   final TextEditingController? controller;
   final FocusNode? focusNode;
   final ValueChanged<String>? onChanged, onSubmitted;
+  static const _style = TextStyle(
+    fontSize: 17,
+    fontWeight: FontWeight.w500,
+    height: 1.3,
+  );
+  static const _minHeight = 45.0;
+  static const _padding = EdgeInsets.symmetric(horizontal: 16, vertical: 11);
+
+  /// Resting diameter for an action alongside the search field.
+  static double heightOf(BuildContext context) {
+    final size = MediaQuery.textScalerOf(context).scale(_style.fontSize!);
+    return math.max(_minHeight, size * _style.height! + _padding.vertical);
+  }
+
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
@@ -500,11 +514,7 @@ class NexioSearch extends StatelessWidget {
     onChanged: onChanged,
     onSubmitted: onSubmitted,
     textInputAction: TextInputAction.search,
-    style: const TextStyle(
-      fontSize: 17,
-      fontWeight: FontWeight.w500,
-      height: 1.3,
-    ),
+    style: _style,
     decoration: InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(
@@ -512,7 +522,7 @@ class NexioSearch extends StatelessWidget {
         fontSize: 16,
         fontWeight: FontWeight.w500,
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      contentPadding: _padding,
       isDense: true,
       prefixIcon: Center(
         widthFactor: 1,
@@ -527,7 +537,10 @@ class NexioSearch extends StatelessWidget {
           ),
         ),
       ),
-      prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 45),
+      prefixIconConstraints: const BoxConstraints(
+        minWidth: 40,
+        minHeight: _minHeight,
+      ),
       suffixIcon: onClear == null
           ? null
           : IconButton(

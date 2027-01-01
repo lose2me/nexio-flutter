@@ -135,14 +135,17 @@ class NexioFlowBackground extends StatefulWidget {
   State<NexioFlowBackground> createState() => _FlowState();
 }
 
-class _FlowState extends State<NexioFlowBackground> {
-  static final program = _nexioProgram('flow.frag');
+// Programs are shared across screens. Each layer owns a different shader
+// because the uniforms depend on its position and size.
+abstract class _FlowLayer<T extends StatefulWidget> extends State<T> {
+  _FlowLayer(this._program);
+  final Future<ui.FragmentProgram> _program;
   ui.FragmentShader? shader;
 
   @override
   void initState() {
     super.initState();
-    program.then((p) {
+    _program.then((p) {
       if (mounted) setState(() => shader = p.fragmentShader());
     });
   }
@@ -153,23 +156,31 @@ class _FlowState extends State<NexioFlowBackground> {
     super.dispose();
   }
 
+  bool get still =>
+      MediaQuery.disableAnimationsOf(context) ||
+      !TickerMode.valuesOf(context).enabled;
+}
+
+class _FlowState extends _FlowLayer<NexioFlowBackground> {
+  _FlowState() : super(program);
+  static final program = _nexioProgram('flow.frag');
+
   @override
   Widget build(BuildContext c) {
     assert(widget.colors.length == 6 || widget.colors.length == 12);
     assert(widget.motion.points.length == 4);
-    final still =
-        MediaQuery.disableAnimationsOf(c) || !TickerMode.valuesOf(c).enabled;
+    final paused = still;
     return RepaintBoundary(
       child: ColoredBox(
         color: widget.base ?? Theme.of(c).colorScheme.surface,
         child: CustomPaint(
           size: Size.infinite,
-          willChange: !still,
+          willChange: !paused,
           painter: _FlowPainter(
             widget,
             shader,
             MediaQuery.devicePixelRatioOf(c),
-            still,
+            paused,
           ),
         ),
       ),
@@ -195,6 +206,17 @@ class _FlowPainter extends CustomPainter {
       canvas.drawRect(rect, Paint()..color = layer.colors[2]);
       return;
     }
+    bind(fx, layer, size, dpr);
+    canvas.drawRect(rect, Paint()..shader = fx);
+  }
+
+  // Keep the palette interpolation and positions identical on both passes.
+  static void bind(
+    ui.FragmentShader fx,
+    NexioFlowBackground layer,
+    Size size,
+    double dpr,
+  ) {
     final motion = layer.motion;
     final seconds = layer.seconds.value;
     final t = seconds * motion.speed * layer.speed;
@@ -233,7 +255,6 @@ class _FlowPainter extends CustomPainter {
         ..setFloat(20 + 4 * i, color.b)
         ..setFloat(21 + 4 * i, color.a);
     }
-    canvas.drawRect(rect, Paint()..shader = fx);
   }
 
   @override
@@ -242,4 +263,62 @@ class _FlowPainter extends CustomPainter {
       old.shader != shader ||
       old.dpr != dpr ||
       old.still != still;
+}
+
+/// Masks a child with a high-contrast tint from a [NexioFlowBackground].
+/// [topCenter] locates the child in the same logical coordinates as [viewport].
+/// Only the mask area is shaded. No screenshot of the background is needed.
+class NexioFlowInk extends StatefulWidget {
+  const NexioFlowInk({
+    super.key,
+    required this.background,
+    required this.viewport,
+    required this.topCenter,
+    required this.dark,
+    required this.child,
+  });
+
+  final NexioFlowBackground background;
+  final Size viewport;
+  final Offset topCenter;
+  final bool dark;
+  final Widget child;
+
+  @override
+  State<NexioFlowInk> createState() => _InkState();
+}
+
+class _InkState extends _FlowLayer<NexioFlowInk> {
+  _InkState() : super(program);
+  static final program = _nexioProgram('flow_ink.frag');
+
+  @override
+  Widget build(BuildContext context) {
+    final fx = shader;
+    if (fx == null || widget.viewport.isEmpty) return widget.child;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final layer = widget.background;
+    final base = layer.base ?? Theme.of(context).colorScheme.surface;
+    Widget mask(BuildContext context, Widget? child) => ShaderMask(
+      blendMode: BlendMode.srcIn,
+      shaderCallback: (bounds) {
+        _FlowPainter.bind(fx, layer, widget.viewport, dpr);
+        return fx
+          ..setFloat(34, widget.topCenter.dx - bounds.width / 2)
+          ..setFloat(35, widget.topCenter.dy)
+          ..setFloat(36, widget.dark ? 1 : 0)
+          ..setFloat(37, base.r)
+          ..setFloat(38, base.g)
+          ..setFloat(39, base.b);
+      },
+      child: child,
+    );
+    return RepaintBoundary(
+      child: ListenableBuilder(
+        listenable: still ? kAlwaysDismissedAnimation : layer.seconds,
+        builder: mask,
+        child: widget.child,
+      ),
+    );
+  }
 }

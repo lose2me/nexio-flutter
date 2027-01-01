@@ -15,7 +15,30 @@ class GlassBud extends StatefulWidget {
     this.accent,
     this.baseTint,
     this.control,
-  });
+  }) : panel = null,
+       spacing = EdgeInsetsDirectional.zero;
+
+  /// Shortens a panel as its action emerges. Both follow a single spring.
+  /// The panel stays mounted when the action retracts, preserving input focus.
+  const GlassBud.trailing({
+    super.key,
+    required this.visible,
+    required this.size,
+    required Widget panel,
+    required this.child,
+    this.spacing = const EdgeInsetsDirectional.only(start: 12),
+    this.material = GlassMaterial.soft,
+    this.baseTint,
+    this.control,
+  }) : panel = panel,
+       source = AxisDirection.left,
+       neighbor = null,
+       accent = null;
+
+  final Widget? panel;
+
+  /// Horizontal gaps before and after the action at rest.
+  final EdgeInsetsDirectional spacing;
   final bool visible;
   final Size size;
   final Widget child;
@@ -98,13 +121,15 @@ class _BudState extends State<GlassBud> with SingleTickerProviderStateMixin {
         widget.baseTint ??
         widget.control?._tint(dark, solid) ??
         (dark ? const Color(0xB529292C) : const Color(0xA8FFFFFF));
-    final direction = switch (widget.source) {
+    final panel = widget.panel;
+    final rtl =
+        panel != null && Directionality.of(context) == TextDirection.rtl;
+    final direction = switch (rtl ? AxisDirection.right : widget.source) {
       AxisDirection.up => const Offset(0, -1),
       AxisDirection.down => const Offset(0, 1),
       AxisDirection.left => const Offset(-1, 0),
       AxisDirection.right => const Offset(1, 0),
     };
-    final dock = widget.neighbor;
     final accent = widget.accent;
     final size = widget.size;
     final tint =
@@ -126,7 +151,7 @@ class _BudState extends State<GlassBud> with SingleTickerProviderStateMixin {
         control: accent == null ? widget.control : GlassControl.button,
         tint: tint,
         radius: size.shortestSide / 2,
-        shadow: accent == null,
+        shadow: accent == null && (panel == null || !solid),
         child: FadeTransition(
           opacity: reveal,
           child: accent != null || solid
@@ -150,55 +175,86 @@ class _BudState extends State<GlassBud> with SingleTickerProviderStateMixin {
       ),
       builder: (context, child) {
         final p = motion.value.clamp(0.0, 1.1);
-        if (p == 0) return const SizedBox.shrink();
-        final scale = .32 + .68 * p;
-        final offset = Offset(
-          direction.dx * ((size.width + padding) * (1 - scale) + 14 * (1 - p)),
-          direction.dy * ((size.height + padding) * (1 - scale) + 14 * (1 - p)),
-        );
-        final body = Rect.fromCenter(
-          center: size.center(Offset.zero) + offset,
-          width: size.width * scale,
-          height: size.height * scale,
-        );
-        final interactive = widget.visible && p >= .5;
-        return SizedBox.fromSize(
-          size: size,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fill(
-                // Opacity is a repaint boundary. Keep the moving transforms
-                // inside it so the lens observes its current screen position.
-                child: Opacity(
-                  opacity: math.min(1.0, p / .12),
-                  child: Transform.translate(
-                    offset: offset,
-                    child: Transform.scale(
-                      scale: scale,
-                      child: IgnorePointer(
-                        ignoring: !interactive,
-                        child: ExcludeSemantics(
-                          excluding: !interactive,
-                          child: ExcludeFocus(
+        Widget bud(Rect? dock) {
+          if (p == 0) return const SizedBox.shrink();
+          final scale = .32 + .68 * p;
+          final offset = Offset(
+            direction.dx *
+                ((size.width + padding) * (1 - scale) + 14 * (1 - p)),
+            direction.dy *
+                ((size.height + padding) * (1 - scale) + 14 * (1 - p)),
+          );
+          final body = Rect.fromCenter(
+            center: size.center(Offset.zero) + offset,
+            width: size.width * scale,
+            height: size.height * scale,
+          );
+          final interactive = widget.visible && p >= .5;
+          return SizedBox.fromSize(
+            size: size,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  // Opacity is a repaint boundary. Keep the moving transforms
+                  // inside it so the lens observes its current screen position.
+                  child: Opacity(
+                    opacity: math.min(1.0, p / .12),
+                    child: Transform.translate(
+                      offset: offset,
+                      child: Transform.scale(
+                        scale: scale,
+                        child: IgnorePointer(
+                          ignoring: !interactive,
+                          child: ExcludeSemantics(
                             excluding: !interactive,
-                            child: child!,
+                            child: ExcludeFocus(
+                              excluding: !interactive,
+                              child: child!,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              if (dock != null && !solid)
-                GlassMelt(
-                  first: body,
-                  second: dock,
-                  firstTint: tint,
-                  secondTint: base,
+                if (dock != null && !solid)
+                  GlassMelt(
+                    first: body,
+                    second: dock,
+                    firstTint: tint,
+                    secondTint: base,
+                  ),
+              ],
+            ),
+          );
+        }
+
+        if (panel == null) return bud(widget.neighbor);
+
+        final reserved = (size.width + widget.spacing.horizontal) * p;
+        final inset = widget.spacing.end * p;
+        return LayoutBuilder(
+          builder: (context, box) {
+            final width = box.maxWidth - reserved;
+            final dock = Rect.fromLTWH(
+              rtl ? reserved - inset : size.width + inset - box.maxWidth,
+              0,
+              width,
+              size.height,
+            );
+            return Stack(
+              clipBehavior: Clip.none,
+              alignment: AlignmentDirectional.centerEnd,
+              children: [
+                Padding(
+                  padding: EdgeInsetsDirectional.only(end: reserved),
+                  child: panel,
                 ),
-            ],
-          ),
+                if (p > 0) PositionedDirectional(end: inset, child: bud(dock)),
+              ],
+            );
+          },
         );
       },
     );

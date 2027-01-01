@@ -34,12 +34,14 @@ void main() {
     bool horizontal = false,
     bool remove = false,
     double threshold = 10,
+    double backgroundOffset = 0,
   }) => Directionality(
     textDirection: TextDirection.ltr,
     child: MediaQuery(
       data: MediaQueryData(disableAnimations: reduce),
       child: NexioTopBarMaterial(
         threshold: threshold,
+        backgroundOffset: backgroundOffset,
         child: Stack(
           children: [
             Row(
@@ -82,6 +84,25 @@ void main() {
       ),
     ),
   );
+
+  testWidgets('the bar remembers a covered list while its overlay scrolls', (
+    t,
+  ) async {
+    await t.pumpWidget(page());
+    await t.pumpAndSettle();
+    expect(progress.value, 0);
+    await t.pumpWidget(page(backgroundOffset: 35));
+    await t.pumpAndSettle();
+    expect(progress.value, 1);
+    left.jumpTo(40);
+    await t.pumpAndSettle();
+    await t.pumpWidget(page(backgroundOffset: 10));
+    await t.pumpAndSettle();
+    expect(progress.value, 1);
+    left.jumpTo(0);
+    await t.pumpAndSettle();
+    expect(progress.value, 0);
+  });
 
   testWidgets(
     'restored scroll metrics set the first frame without playing a spring',
