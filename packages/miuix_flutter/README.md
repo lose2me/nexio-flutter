@@ -1,5 +1,7 @@
 # Miuix Flutter
 
+在可回弹的列表中同时设置 `physics: MiuixBounce.fromDown` 和 `dragStartBehavior: DragStartBehavior.down`。手指轻微晃动仍可点击，一旦识别为拖动，列表会跟上从按下到当前的全部位移。短列表也可以回弹。
+
 参考 [Miuix](https://github.com/miuix-kotlin-multiplatform/miuix) 的交互和模糊效果。开关支持单击、拖动和键盘操作。点击时滑块拉伸后回弹，拖动时跟随手指，松开后吸附到选定状态。启用系统减少动画时会直接切换。`MiuixSlider` 拖动时跟随手指，分档数值只在跨档时回调，可用 `mark` 标记默认值，`snapThreshold` 决定吸附范围占全长的比例。`ProgressiveBlur` 按组件的实际绘制区域计算渐变，支持分屏、带顶部间距的栏和反向渐变。需要 Flutter 3.41 或更高版本。
 
 ```yaml

@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 // Keep the same Material types on Flutter OH 3.44 and newer Flutter SDKs.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -6,6 +7,48 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:miuix_flutter/miuix_flutter.dart';
 
 void main() {
+  testWidgets('fromDown preserves taps and springs back on short content', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.gestureSettings = const ui.GestureSettings(physicalTouchSlop: 8);
+    addTearDown(t.view.reset);
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    int taps = 0;
+    await t.pumpWidget(
+      MaterialApp(
+        home: SingleChildScrollView(
+          controller: scroll,
+          physics: MiuixBounce.fromDown,
+          dragStartBehavior: DragStartBehavior.down,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => taps++,
+            child: const SizedBox(height: 150),
+          ),
+        ),
+      ),
+    );
+    const start = Offset(60, 50);
+    final tap = await t.startGesture(start);
+    await tap.moveBy(const Offset(0, 5));
+    await tap.up();
+    await t.pumpAndSettle();
+    expect(taps, 1);
+    expect(scroll.offset, 0);
+
+    final drag = await t.startGesture(start);
+    await drag.moveBy(const Offset(0, 5));
+    await drag.moveBy(const Offset(0, 7));
+    await t.pump();
+    expect(scroll.offset, closeTo(-12, .01));
+    await drag.up();
+    await t.pumpAndSettle();
+    expect(scroll.offset, 0);
+    expect(taps, 1);
+  });
+
   testWidgets(
     'gradient fallback retains its content and honors zero strength',
     (tester) async {

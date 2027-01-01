@@ -68,10 +68,28 @@ class MiuixSegments<T> extends StatelessWidget {
 class MiuixBounce extends BouncingScrollPhysics {
   const MiuixBounce({super.parent})
     : super(decelerationRate: ScrollDecelerationRate.fast);
+
+  /// Use with [DragStartBehavior.down] on pages that also bounce when short.
+  /// The gesture recognizer still requires normal touch slop before scrolling.
+  static const ScrollPhysics fromDown = _FromDownPhysics(parent: MiuixBounce());
+
   @override
   MiuixBounce applyTo(ScrollPhysics? ancestor) =>
       MiuixBounce(parent: buildParent(ancestor));
   @override
   double frictionFactor(double overscrollFraction) =>
       .47 * (1 - overscrollFraction) * (1 - overscrollFraction);
+}
+
+class _FromDownPhysics extends AlwaysScrollableScrollPhysics {
+  const _FromDownPhysics({super.parent});
+
+  @override
+  _FromDownPhysics applyTo(ScrollPhysics? ancestor) =>
+      _FromDownPhysics(parent: buildParent(ancestor));
+
+  // Once the drag wins, preserve the distance travelled since pointer down.
+  // BouncingScrollPhysics would otherwise trim it to a fraction of a drag.
+  @override
+  double? get dragStartDistanceMotionThreshold => null;
 }
