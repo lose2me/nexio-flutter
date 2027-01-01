@@ -1,5 +1,71 @@
 part of 'nexio_ui.dart';
 
+SpringDescription _titleSpring(double response) {
+  final omega = 2 * math.pi / response;
+  return SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: omega * omega,
+    ratio: 1,
+  );
+}
+
+/// Settles a partially folded title at the nearest edge after scrolling stops.
+/// Use on the viewport that owns the title, with its actual collapse distance.
+class NexioCollapsiblePhysics extends ScrollPhysics {
+  const NexioCollapsiblePhysics({
+    required this.extent,
+    this.reduceMotion = false,
+    super.parent,
+  }) : assert(extent >= 0);
+
+  final double extent;
+  final bool reduceMotion;
+  static final _spring = _titleSpring(.30);
+
+  // ScrollBehavior.copyWith compares physics when deciding whether a
+  // viewport needs a new position after its title or motion settings change.
+  @override
+  bool operator ==(Object other) =>
+      other is NexioCollapsiblePhysics &&
+      runtimeType == other.runtimeType &&
+      extent == other.extent &&
+      reduceMotion == other.reduceMotion &&
+      parent == other.parent;
+
+  @override
+  int get hashCode => Object.hash(runtimeType, extent, reduceMotion, parent);
+
+  @override
+  NexioCollapsiblePhysics applyTo(ScrollPhysics? ancestor) =>
+      NexioCollapsiblePhysics(
+        extent: extent,
+        reduceMotion: reduceMotion,
+        parent: buildParent(ancestor),
+      );
+
+  @override
+  Simulation? createBallisticSimulation(
+    ScrollMetrics position,
+    double velocity,
+  ) {
+    // Flutter asks again with zero velocity at the end of a fling or bounce.
+    final motion = super.createBallisticSimulation(position, velocity);
+    if (motion != null) return motion;
+    final start = position.minScrollExtent;
+    final end = math.min(start + extent, position.maxScrollExtent);
+    final current = position.pixels;
+    if (current <= start || current >= end) return null;
+    final target = current - start < end - current ? start : end;
+    return ScrollSpringSimulation(
+      _spring,
+      reduceMotion ? target : current,
+      target,
+      0,
+      tolerance: toleranceFor(position),
+    );
+  }
+}
+
 /// Large and compact title transitions for a collapsible app bar.
 /// Supply the visible bar area without the status bar and any pinned tabs.
 class NexioCollapsibleTitle extends StatefulWidget {
@@ -46,14 +112,9 @@ class _TitleState extends State<NexioCollapsibleTitle>
       animation.value = target;
       return;
     }
-    final omega = 2 * math.pi / (compact ? .30 : .15);
     animation.animateWith(
       SpringSimulation(
-        SpringDescription.withDampingRatio(
-          mass: 1,
-          stiffness: omega * omega,
-          ratio: 1,
-        ),
+        _titleSpring(compact ? .30 : .15),
         animation.value,
         target,
         animation.velocity,

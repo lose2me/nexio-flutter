@@ -4,6 +4,63 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
+  test('rebuilding unchanged title settings keeps the scroll position', () {
+    ScrollBehavior bar(double extent, {bool reduce = false}) =>
+        const ScrollBehavior().copyWith(
+          physics: NexioCollapsiblePhysics(
+            extent: extent,
+            reduceMotion: reduce,
+            parent: const BouncingScrollPhysics(),
+          ),
+        );
+    final initial = bar(45);
+    expect(bar(45).shouldNotify(initial), isFalse);
+    expect(bar(72).shouldNotify(initial), isTrue);
+    expect(bar(45, reduce: true).shouldNotify(initial), isTrue);
+  });
+
+  test(
+    'the title settles after inertia and keeps the parent fling and bounce',
+    () {
+      const parent = BouncingScrollPhysics();
+      const physics = NexioCollapsiblePhysics(extent: 45, parent: parent);
+      FixedScrollMetrics at(double pixels, {double max = 740}) =>
+          FixedScrollMetrics(
+            minScrollExtent: 0,
+            maxScrollExtent: max,
+            pixels: pixels,
+            viewportDimension: 640,
+            axisDirection: AxisDirection.down,
+            devicePixelRatio: 2,
+          );
+      for (final offset in [0.0, 45.0, 112.0]) {
+        expect(physics.createBallisticSimulation(at(offset), 0), isNull);
+      }
+      for (final offset in [9.0, 22.5, 36.0]) {
+        final snap = physics.createBallisticSimulation(at(offset), 0)!;
+        expect(snap.x(0), closeTo(offset, .01));
+        expect(snap.x(.06), inExclusiveRange(0.0, 45.0));
+        expect(snap.x(1), offset < 22.5 ? 0 : 45);
+      }
+      expect(physics.createBallisticSimulation(at(16, max: 20), 0)!.x(1), 20);
+      for (final (offset, speed) in [
+        (-12.0, 0.0),
+        (20.0, 670.0),
+        (126.0, -350.0),
+      ]) {
+        final fromParent = parent.createBallisticSimulation(at(offset), speed)!;
+        final actual = physics.createBallisticSimulation(at(offset), speed)!;
+        expect(actual.x(.09), closeTo(fromParent.x(.09), .001));
+      }
+      const reduced = NexioCollapsiblePhysics(extent: 45, reduceMotion: true);
+      final instant = reduced
+          .applyTo(parent)
+          .createBallisticSimulation(at(25), 0)!;
+      expect(instant.x(0), 45);
+      expect(instant.isDone(0), isTrue);
+    },
+  );
+
   Future<void> show(
     WidgetTester tester,
     double fraction, {
