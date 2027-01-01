@@ -204,6 +204,48 @@ void main() {
   });
 
   for (final direction in TextDirection.values) {
+    testWidgets('dates can use the space beside a short label $direction', (
+      t,
+    ) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Directionality(
+              textDirection: direction,
+              child: SizedBox(
+                width: 328,
+                child: NexioTile('Start', detail: '2026/12/21', onTap: () {}),
+              ),
+            ),
+          ),
+        ),
+      );
+      final value = t.getRect(find.text('2026/12/21'));
+      expect(value.height, lessThan(25));
+      expect(value.overlaps(t.getRect(find.text('Start'))), isFalse);
+    });
+    testWidgets(
+      'a long value and its arrow leave room for the label $direction',
+      (t) async {
+        const value = 'Landscape, portrait and split screen';
+        await t.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Directionality(
+                textDirection: direction,
+                child: SizedBox(
+                  width: 328,
+                  child: NexioTile('Display', detail: value, onTap: () {}),
+                ),
+              ),
+            ),
+          ),
+        );
+        final text = t.getRect(find.text(value));
+        expect(text.width, closeTo((328 - 32 - 8) * .6 - 8 - 10, .01));
+        expect(text.overlaps(t.getRect(find.text('Display'))), isFalse);
+      },
+    );
     testWidgets('a short value returns space to the subtitle $direction', (
       t,
     ) async {

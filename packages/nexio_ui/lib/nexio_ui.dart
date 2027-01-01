@@ -213,8 +213,8 @@ class NexioTile extends StatelessWidget {
     this.height = 56,
     this.leadingGap = 16,
     this.verticalPadding = 16,
-    this.detailFlex = 2,
-  }) : assert(detailFlex > 0);
+    this.detailFlex,
+  }) : assert(detailFlex == null || detailFlex > 0);
   final String title;
   final String? subtitle, detail;
   final Color? detailColor, titleColor;
@@ -224,8 +224,21 @@ class NexioTile extends StatelessWidget {
   final bool enabled, destructive;
   final double height, leadingGap, verticalPadding;
 
-  /// Maximum share for the detail, relative to three shares for the title.
-  final int detailFlex;
+  /// Override the default 60% value-and-arrow limit for custom controls.
+  /// The override assigns [detailFlex] shares to the value and 3 to the title.
+  final int? detailFlex;
+
+  double get _arrowWidth => leading == null ? 10 : 17;
+
+  double _detailWidth(double available, bool arrow) {
+    final flex = detailFlex;
+    if (flex != null) return available * flex / (3 + flex);
+    // The outer Row has already laid out the arrow. Include it in the
+    // trailing limit, leaving the 8 dp label gap outside that limit.
+    final icon = arrow ? 8 + _arrowWidth : 0.0;
+    final end = (available + icon - 8) * .6;
+    return math.max(0, 8 + end - icon);
+  }
 
   Widget _arrow(BuildContext context, Color color) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
@@ -233,12 +246,12 @@ class NexioTile extends StatelessWidget {
       return NexioIcon(
         rtl ? NexioSymbol.chevronBackward : NexioSymbol.chevronForward,
         color: color,
-        size: 17,
+        size: _arrowWidth,
       );
     }
     final icon = NexioIcon(NexioSymbol.preferenceArrow, color: color, size: 16);
     return Align(
-      widthFactor: 10 / 16,
+      widthFactor: _arrowWidth / 16,
       heightFactor: 1,
       child: rtl ? Transform.flip(flipX: true, child: icon) : icon,
     );
@@ -250,6 +263,7 @@ class NexioTile extends StatelessWidget {
     final colors = NexioContentColors.of(context);
     final muted = enabled ? colors.actions : theme.disabledColor;
     final summary = enabled ? colors.summary : muted;
+    final arrow = chevron ?? (onTap != null && trailing == null);
     final labels = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -294,10 +308,12 @@ class NexioTile extends StatelessWidget {
                 Expanded(child: labels),
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxWidth: box.maxWidth * detailFlex / (3 + detailFlex),
+                    maxWidth: _detailWidth(box.maxWidth, arrow),
                   ),
                   child: Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 6),
+                    padding: EdgeInsetsDirectional.only(
+                      start: detailFlex == null ? 8 : 6,
+                    ),
                     child: Text(
                       detail!,
                       style: TextStyle(
@@ -349,7 +365,7 @@ class NexioTile extends StatelessWidget {
                     const SizedBox(width: 6),
                     trailing!,
                   ],
-                  if (chevron ?? (onTap != null && trailing == null)) ...[
+                  if (arrow) ...[
                     const SizedBox(width: 8),
                     _arrow(context, muted),
                   ],

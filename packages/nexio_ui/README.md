@@ -18,7 +18,7 @@ import 'package:nexio_ui/nexio_ui.dart';
 return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", onTap: () {})]);
 ```
 
-`NexioTile` 在普通设置行使用 10 × 16 的箭头，传入 `leading` 时改用 17 的导航图标。两者均跟随文字方向。
+`NexioTile` 在普通设置行使用 10 × 16 的箭头，传入 `leading` 时改用 17 的导航图标。两者均跟随文字方向。默认按内容宽度排版，右侧值和箭头合计最多占可用空间的 60%。自定义控件仍可通过 `detailFlex` 指定值与标题的宽度比例。
 
 `NexioPress` 在触摸开始时显示按压反馈，滑动或取消会复位，点击和长按由 Flutter 手势系统判定。开启减少动态效果后保留操作并关闭缩放。
 
