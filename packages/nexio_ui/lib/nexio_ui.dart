@@ -19,6 +19,7 @@ export 'color_palette.dart';
 
 part 'navigation.dart';
 part 'card_expand.dart';
+part 'sheet_handle.dart';
 part 'page_indicator.dart';
 part 'progress_bar.dart';
 part 'flow_background.dart';

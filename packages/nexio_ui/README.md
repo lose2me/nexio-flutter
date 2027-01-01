@@ -44,6 +44,8 @@ return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", on
 
 `NexioContentColors.of(context)` 提供说明文字色 `summary` 和操作图标色 `actions`，支持明暗主题与系统配色。
 
+将 `NexioSheetHandle()` 放在可拖动面板的顶部。它在按下时放大，最后一根手指离开时回弹。开启减少动态效果后只改变颜色。面板继续负责处理拖动手势。
+
 `NexioCardExpand(visible: expanded, builder: (context) => content)` 为条件显示的卡片内容提供高度弹簧、淡入淡出和渐变模糊。收起后释放子树，展开完成后关闭滤镜，支持中途反向和系统减少动态效果。
 
 `NexioActionDropdown(title: name, items: actions)` 用于恢复或导出等一次性操作。需要显示选中值时使用 `NexioOptionDropdown`。
