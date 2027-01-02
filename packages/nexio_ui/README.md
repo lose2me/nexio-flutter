@@ -60,7 +60,9 @@ return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", on
 
 图标用法 `const NexioIcon(NexioSymbol.months, size: 24)`。图形来自 NexioUI 使用的 Miuix 矢量图标，包含文件夹、课表编辑、分栏控件、反馈、开发进度、个人资料、最近访问和收藏。`lib/icon_paths.dart` 保存 24 × 24 的 SVG 路径，首次绘制时解析，每个图标复用一份路径。
 
-底部导航和侧栏共用 `NexioBar`。按下时滑块收缩并预览目标，松手时选择，取消时回到当前页。将 `direction` 设为 `Axis.vertical` 即可用于侧栏，也可传入以页为单位的 `position` 与页面动画同步。
+底部导航和侧栏共用 `NexioBar`。按下时滑块收缩并预览目标，松手时选择，取消时回到当前页。将 `direction` 设为 `Axis.vertical` 即可用于侧栏，也可传入以页为单位的 `position` 与页面动画同步。侧栏选中块左右留 4 dp，上下留 2 dp。每一项的 `label` 用作读屏名称，纯图标状态下也能识别。可用 `NexioSymbol.dockTop` 和 `NexioSymbol.dockSide` 表示移到顶栏和移回侧栏。
+
+平板布局使用 `NexioTabletMotion`。让侧栏和内容区监听同一份 `NexioTabletFrame`，用 `expansion` 控制侧栏宽度、`slide` 平移内容、`lift` 移动上边沿、`shape` 改变面板形状。给 `item(index)` 传入按钮下标即可依次移动各项。开启系统减少动态效果时直接切到目标布局。
 
 ```dart
 NexioBar(

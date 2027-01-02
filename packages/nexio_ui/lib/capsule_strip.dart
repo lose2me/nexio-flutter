@@ -12,6 +12,7 @@ class _CapsuleStrip extends StatefulWidget {
     this.direction = Axis.horizontal,
     this.position,
     this.indicatorKey,
+    this.labelAt,
     this.segmented = false,
   });
 
@@ -22,6 +23,7 @@ class _CapsuleStrip extends StatefulWidget {
   final double extent, thickness;
   final Animation<double>? position;
   final Key? indicatorKey;
+  final String Function(int)? labelAt;
   final bool segmented;
 
   @override
@@ -256,7 +258,9 @@ class _CapsuleStripState extends State<_CapsuleStrip>
     final width = vertical ? widget.thickness - 8 : stride - 1;
     final height = widget.segmented
         ? widget.thickness
-        : (vertical ? stride : widget.thickness) - 8;
+        : vertical
+        ? stride - 4
+        : widget.thickness - 8;
     return GestureDetector(
       excludeFromSemantics: true,
       dragStartBehavior: DragStartBehavior.down,
@@ -337,13 +341,16 @@ class _CapsuleStripState extends State<_CapsuleStrip>
                       child: Semantics(
                         selected: i == widget.index,
                         child: NexioPress(
+                          label: widget.labelAt?.call(i),
                           onTap: () => widget.onSelected(i),
                           child: Padding(
                             padding: EdgeInsetsDirectional.only(
                               start: i == 0 ? inset : 0,
                               end: i == last ? inset : 0,
                             ),
-                            child: item,
+                            child: widget.labelAt == null
+                                ? item
+                                : ExcludeSemantics(child: item),
                           ),
                         ),
                       ),

@@ -16,6 +16,7 @@ import 'package:flutter/rendering.dart';
 import 'icons.dart';
 export 'icons.dart';
 export 'color_palette.dart';
+export 'tablet_motion.dart';
 
 part 'navigation.dart';
 part 'card_expand.dart';

@@ -14,6 +14,7 @@ void main() {
           body: StatefulBuilder(
             builder: (_, set) => NexioBar(
               direction: Axis.vertical,
+              indicatorKey: const Key('rail-highlight'),
               itemExtent: 52,
               thickness: 234,
               items: const [
@@ -29,6 +30,11 @@ void main() {
         ),
       ),
     );
+    expect(find.bySemanticsLabel('A'), findsOneWidget);
+    expect(find.bySemanticsLabel('B'), findsOneWidget);
+    final highlight = find.byKey(const Key('rail-highlight'));
+    expect(t.getSize(highlight), const Size(226, 48));
+    expect(t.getCenter(highlight), t.getCenter(find.text('A true')));
     await t.tap(find.text('B false'));
     await t.pumpAndSettle();
     expect(find.text('B true'), findsOneWidget);

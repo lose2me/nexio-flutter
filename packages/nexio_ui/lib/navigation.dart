@@ -52,6 +52,7 @@ class NexioBar extends StatelessWidget {
       position: position,
       onSelected: onSelected,
       indicatorKey: indicatorKey,
+      labelAt: (i) => items[i].label,
       children: [
         for (final (i, item) in items.indexed)
           itemBuilder?.call(context, item, i == index) ??
