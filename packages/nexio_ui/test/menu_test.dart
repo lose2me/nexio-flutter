@@ -47,6 +47,7 @@ void main() {
     WidgetTester tester, {
     Brightness brightness = Brightness.light,
     bool reduce = false,
+    bool glass = false,
     double scale = 1,
     EdgeInsets pad = const EdgeInsets.all(16),
     Alignment alignment = Alignment.topRight,
@@ -70,6 +71,7 @@ void main() {
                 child: NexioMorphMenu(
                   label: 'More',
                   controller: controller,
+                  isolateSubmenuBackdrop: glass,
                   group: NexioMenuGroup("Change view", "Week", [
                     NexioMenuItem(
                       "Default",
@@ -104,6 +106,104 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  for (final upward in [false, true]) {
+    testWidgets('submenu bounce only stretches its far edge ($upward)', (
+      t,
+    ) async {
+      await show(
+        t,
+        glass: true,
+        alignment: upward ? Alignment.bottomRight : Alignment.topRight,
+      );
+      controller.open();
+      await t.pumpAndSettle();
+      await t.tap(find.text('Change view'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 225));
+      final panel = find.byKey(const ValueKey('surface')).last;
+      final title = find.text('Change view').last;
+      final header = t.getCenter(title);
+      final left = t.getTopLeft(panel).dx;
+      final height = t.getSize(panel).height;
+      await t.pumpAndSettle();
+      expect(height, greaterThan(t.getSize(panel).height));
+      expect(left, closeTo(t.getTopLeft(panel).dx, .01));
+      expect((header - t.getCenter(title)).distance, lessThan(.01));
+    });
+
+    testWidgets('submenu cuts only its footprint out of live glass ($upward)', (
+      t,
+    ) async {
+      await show(
+        t,
+        glass: true,
+        alignment: upward ? Alignment.bottomRight : Alignment.topRight,
+      );
+      await t.tap(button);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Change view'));
+      await t.pumpAndSettle();
+      final surface = find.byKey(const ValueKey('surface'));
+      expect(surface, findsNWidgets(2));
+      final clip = find
+          .ancestor(of: surface.first, matching: find.byType(ClipPath))
+          .first;
+      final size = t.getSize(clip);
+      final path = t.widget<ClipPath>(clip).clipper!.getClip(size);
+      expect(path.contains(size.center(Offset.zero)), isFalse);
+      expect(
+        path.contains(Offset(size.width / 2, upward ? size.height - 3 : 3)),
+        isTrue,
+      );
+      expect(path.contains(const Offset(-8, -8)), isTrue);
+      await t.tap(find.text('Timeline'));
+      await t.pumpAndSettle();
+      expect(events, ['timeline']);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a scaled header stays visible until the first row takes over', (
+    t,
+  ) async {
+    await show(t, glass: true, scale: 1.6);
+    controller.open();
+    await t.pumpAndSettle();
+    final row = find
+        .ancestor(
+          of: find.text('Change view'),
+          matching: find.byType(NexioPress),
+        )
+        .first;
+    final folded = t.getSize(row).height + 16;
+    await t.tap(find.text('Change view'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 5));
+    final panel = find.byKey(const ValueKey('surface')).last;
+    expect(t.getSize(panel).height, closeTo(folded, 1.5));
+    await t.pumpAndSettle();
+    await t.binding.handlePopRoute();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 170));
+    final materials = t.widgetList<Opacity>(
+      find.ancestor(of: panel, matching: find.byType(Opacity)),
+    );
+    expect(
+      materials.any((entry) => entry.opacity > 0 && entry.opacity < 1),
+      isTrue,
+    );
+    final labels = t.widgetList<Opacity>(
+      find.ancestor(
+        of: find.text('Change view').last,
+        matching: find.byType(Opacity),
+      ),
+    );
+    expect(labels.map((o) => o.opacity), everyElement(1));
+    await t.pumpAndSettle();
+    expect(find.text('Change view'), findsOneWidget);
+    expect(events, isEmpty);
+  });
 
   testWidgets('view choices keep neutral text with a primary check', (t) async {
     for (final mode in Brightness.values) {
@@ -382,7 +482,7 @@ void main() {
   testWidgets('holding on the header opens once and sliding back folds once', (
     t,
   ) async {
-    await show(t);
+    await show(t, glass: true);
     controller.open();
     await t.pumpAndSettle();
     final slide = await t.startGesture(t.getCenter(find.text('Courses')));
@@ -412,7 +512,7 @@ void main() {
   testWidgets('dragging can enter and select a second-level option', (
     tester,
   ) async {
-    await show(tester);
+    await show(tester, glass: true);
     final drag = await tester.startGesture(tester.getCenter(button));
     await tester.pump(const Duration(milliseconds: 550));
     await tester.pumpAndSettle();
@@ -425,6 +525,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(events, ['timeline']);
     expect(controller.isOpen, isFalse);
+  });
+
+  testWidgets('reopening during a submenu fade leaves one working surface', (
+    t,
+  ) async {
+    await show(t, glass: true);
+    controller.open();
+    await t.pumpAndSettle();
+    await t.tap(find.text('Change view'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 70));
+    expect(find.text('Timeline'), findsOneWidget);
+    controller.close();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 65));
+    controller.open();
+    await t.pumpAndSettle();
+    expect(find.text('Timeline'), findsNothing);
+    expect(find.byKey(const ValueKey('surface')), findsOneWidget);
+    await t.tap(find.text('Courses'));
+    await t.pumpAndSettle();
+    expect(events, ['courses']);
   });
 
   testWidgets('a new request interrupts closing and reuses the overlay', (

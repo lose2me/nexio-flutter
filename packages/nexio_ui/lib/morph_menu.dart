@@ -46,6 +46,7 @@ class NexioMorphMenu extends StatefulWidget {
     this.group,
     this.controller,
     this.surfaceBuilder,
+    this.isolateSubmenuBackdrop = false,
     this.haptics = true,
     this.width = 200,
     this.maxHeight,
@@ -63,6 +64,10 @@ class NexioMorphMenu extends StatefulWidget {
   final NexioMenuGroup? group;
   final MenuController? controller;
   final NexioMenuSurfaceBuilder? surfaceBuilder;
+
+  /// For live glass, sample the page and the underlying menu text once.
+  /// The primary surface builder must also support an empty, tight child.
+  final bool isolateSubmenuBackdrop;
   final bool haptics;
   final double width;
 
@@ -98,6 +103,7 @@ class _MorphMenuState extends State<NexioMorphMenu>
   final rows = <(bool, int), GlobalKey>{};
   final panels = <bool, _MenuSlide>{};
   bool closing = false, expanded = false;
+  late double foldedHeight;
   bool get reduce => MediaQuery.disableAnimationsOf(context);
   (bool, int)? hover;
   Timer? hoverTimer;
@@ -176,6 +182,10 @@ class _MorphMenuState extends State<NexioMorphMenu>
     if (widget.haptics) HapticFeedback.selectionClick();
     _mark(null);
     panels[expanded]?.release();
+    if (!expanded) {
+      // Match the source row at the current font scale, plus the two insets.
+      foldedHeight = rows[(false, -1)]!.currentContext!.size!.height + 16;
+    }
     setState(() => expanded = !expanded);
     _spring(layer, expanded ? 1 : 0, expanded ? .72 : .9, expanded ? 380 : 620);
   }
@@ -487,6 +497,39 @@ class _MorphMenuState extends State<NexioMorphMenu>
         child: child,
       );
 
+  // A nested glass surface samples the page and primary labels. Remove the
+  // covered primary tint, and let the returning label outlive its own tint.
+  Widget _layeredSurface(
+    BuildContext context,
+    double radius,
+    _MenuReveal content, {
+    required bool second,
+    required double materialAlpha,
+  }) {
+    final surface = _surface(context, radius, _MenuFill(content.progress));
+    final cut = !second && materialAlpha == 1;
+    return Stack(
+      key: panels[second]!.surface,
+      children: [
+        Positioned.fill(
+          child: second
+              ? Opacity(opacity: materialAlpha, child: surface)
+              : ClipPath(
+                  clipper: cut
+                      ? _UnderMenuClip(panels[false]!, panels[true]!)
+                      : null,
+                  clipBehavior: cut ? Clip.hardEdge : Clip.none,
+                  child: surface,
+                ),
+        ),
+        ClipRSuperellipse(
+          borderRadius: BorderRadius.circular(radius),
+          child: content,
+        ),
+      ],
+    );
+  }
+
   Widget _overlay(BuildContext context, RawMenuOverlayInfo info) {
     final screen = info.overlaySize;
     final media = MediaQuery.of(context);
@@ -648,25 +691,47 @@ class _MorphMenuState extends State<NexioMorphMenu>
     final contentScale = scale + (1 - scale) * clamped;
     final shift = .5 * origin.value * (1 - contentScale);
     final opacity = ((f - .3) / .4).clamp(0.0, 1.0);
-    final panel = _surface(
-      context,
-      21 + 4 * clamped,
-      _MenuReveal(
-        progress: clamped,
-        collapsed: const Size.square(42),
-        alignment: Alignment.center,
-        child: DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor.withValues(alpha: .32 * t),
-          ),
-          child: Opacity(
-            opacity: opacity,
-            child: Transform.scale(scale: contentScale, child: main),
-          ),
+    final radius = 21 + 4 * clamped;
+    final content = _MenuReveal(
+      extent: clamped,
+      collapsed: const Size.square(42),
+      alignment: Alignment.center,
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor.withValues(alpha: .32 * t),
+        ),
+        child: Opacity(
+          opacity: opacity,
+          child: Transform.scale(scale: contentScale, child: main),
         ),
       ),
     );
+    final split = widget.isolateSubmenuBackdrop && sub != null;
+    // The submenu material settles ahead of the height spring, and fades
+    // out with the main panel when dismissing both levels in one gesture.
+    final fade = ((clamped - .75) * 4).clamp(0.0, 1.0);
+    final materialAlpha = (t * (expanded ? 10 : 6)).clamp(0.0, 1.0);
+    final panel = split
+        ? _layeredSurface(
+            context,
+            radius,
+            content,
+            second: false,
+            materialAlpha: materialAlpha * fade,
+          )
+        : _surface(context, radius, content);
+    final slide = 8 * t.clamp(0.0, 1.0);
+    // Only the height of the secondary surface overshoots. Keep the width,
+    // header and text anchored during the bounce.
+    final nested = sub != null && t > 0
+        ? _MenuReveal(
+            extent: t,
+            collapsed: Size(width, foldedHeight),
+            alignment: alignment,
+            child: sub,
+          )
+        : null;
     return Transform.scale(
       scale: math.max(1, f),
       alignment: align,
@@ -689,30 +754,29 @@ class _MorphMenuState extends State<NexioMorphMenu>
                 ),
               ),
             ),
-            if (sub != null && t > 0)
+            if (nested != null)
               Padding(
                 padding: EdgeInsets.only(
-                  top: upward ? 0 : 8 * t,
-                  bottom: upward ? 8 * t : 0,
+                  top: upward ? 0 : slide,
+                  bottom: upward ? slide : 0,
                 ),
                 child: IgnorePointer(
                   ignoring: !expanded || closing,
                   child: Transform.scale(
                     alignment: align,
-                    scale: clamped * math.max(1, t),
+                    scale: clamped,
                     child: Opacity(
-                      opacity: (t * 2).clamp(0.0, 1.0),
+                      opacity: split ? fade : fade * materialAlpha,
                       child: panels[true]!.transform(
-                        _surface(
-                          context,
-                          25,
-                          _MenuReveal(
-                            progress: t.clamp(0.0, 1.0),
-                            collapsed: Size(width, 80),
-                            alignment: alignment,
-                            child: sub,
-                          ),
-                        ),
+                        split
+                            ? _layeredSurface(
+                                context,
+                                25,
+                                nested,
+                                second: true,
+                                materialAlpha: materialAlpha,
+                              )
+                            : _surface(context, 25, nested),
                       ),
                     ),
                   ),
@@ -730,23 +794,24 @@ class _MorphMenuState extends State<NexioMorphMenu>
 class _MenuReveal extends SingleChildRenderObjectWidget
     implements NexioMenuPanel {
   const _MenuReveal({
-    required this.progress,
+    required this.extent,
     required this.collapsed,
     required this.alignment,
     required super.child,
   });
+  final double extent;
   @override
-  final double progress;
+  double get progress => extent.clamp(0.0, 1.0);
   final Size collapsed;
   final Alignment alignment;
 
   @override
   _RevealBox createRenderObject(BuildContext context) =>
-      _RevealBox(progress, collapsed, alignment);
+      _RevealBox(extent, collapsed, alignment);
 
   @override
   void updateRenderObject(BuildContext context, _RevealBox renderObject) {
-    renderObject.update(progress, collapsed, alignment);
+    renderObject.update(extent, collapsed, alignment);
   }
 }
 

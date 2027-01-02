@@ -8,6 +8,7 @@ class _MenuSlide {
   final _MorphMenuState menu;
   final bool second;
   final key = GlobalKey();
+  late final surface = GlobalKey();
   late final top = menu._driver();
   late final bottom = menu._driver();
   late final alpha = menu._driver();
@@ -103,4 +104,41 @@ class _MenuMarkPainter extends CustomPainter {
   @override
   bool shouldRepaint(_MenuMarkPainter old) =>
       old.mark != mark || old.brightness != brightness;
+}
+
+class _MenuFill extends SizedBox implements NexioMenuPanel {
+  const _MenuFill(this.progress) : super.expand();
+  @override
+  final double progress;
+}
+
+/// Leave the uncovered rim and shadow in place. The next filter reads the
+/// original page and the first menu's foreground, without a second tint.
+class _UnderMenuClip extends CustomClipper<Path> {
+  _UnderMenuClip(this.base, this.sub)
+    : super(reclip: Listenable.merge([base.motion, sub.motion]));
+  final _MenuSlide base, sub;
+
+  @override
+  Path getClip(Size size) {
+    final primary = base.surface.currentContext!.findRenderObject()!;
+    final nested = sub.surface.currentContext!.findRenderObject()! as RenderBox;
+    final shape = Path()
+      ..addRSuperellipse(
+        ui.RSuperellipse.fromRectAndRadius(
+          Offset.zero & nested.size,
+          const Radius.circular(25),
+        ),
+      );
+    return Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect((Offset.zero & size).inflate(64))
+      ..addPath(
+        shape.transform(nested.getTransformTo(primary).storage),
+        Offset.zero,
+      );
+  }
+
+  @override
+  bool shouldReclip(_UnderMenuClip oldClipper) => true;
 }

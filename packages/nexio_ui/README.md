@@ -77,6 +77,8 @@ NexioBar(
 
 `NexioMorphMenu` 从触发按钮展开，支持点击、长按拖选和逐层返回。展开后可以直接滑选，移出或取消时不执行操作。超出可用高度的菜单保留滚动。通过 `group` 提供第二层选项，在标题处停留半秒切换层级。`surfaceBuilder` 接收面板圆角和 `NexioMenuPanel`，用 `panel.progress` 让背景跟随展开进度变化。
 
+使用实时玻璃背景时，可启用 `isolateSubmenuBackdrop`。二级菜单会采样原页面与一级菜单文字，避免重复模糊底色。此时 `surfaceBuilder` 也会收到固定尺寸的空面板，用于单独绘制一级菜单背景。
+
 ```dart
 NexioMorphMenu(
   label: '更多',
