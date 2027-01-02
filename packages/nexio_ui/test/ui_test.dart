@@ -6,6 +6,114 @@ import 'package:nexio_ui/nexio_ui.dart';
 
 void main() {
   testWidgets(
+    'reduced motion keeps the action still and a disabled action unlit',
+    (t) async {
+      NexioButtonLight? light;
+      const face = Key('button-face');
+      Widget example(bool enabled) => MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Center(
+            child: NexioButton(
+              'Apply',
+              onPressed: enabled ? () {} : null,
+              surfaceBuilder: (_, fill, spot, child) {
+                light = spot;
+                return ColoredBox(key: face, color: fill, child: child);
+              },
+            ),
+          ),
+        ),
+      );
+      for (final enabled in [true, false]) {
+        await t.pumpWidget(example(enabled));
+        final action = find.byKey(face);
+        final bounds = t.getRect(action);
+        final down = await t.startGesture(bounds.center);
+        await down.moveBy(const Offset(42, 5));
+        await t.pump();
+        expect(t.getRect(action), bounds);
+        expect(light?.progress, enabled ? 1.0 : null);
+        await down.cancel();
+        await t.pump();
+        expect(light, isNull);
+      }
+    },
+  );
+
+  testWidgets(
+    'a custom button surface moves with its label and keeps the tap target',
+    (t) async {
+      const surface = Key('surface');
+      const color = Color(0xff225588);
+      var taps = 0;
+      NexioButtonLight? light;
+      Widget example(bool enabled) => MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 260,
+            child: NexioButton(
+              'Apply',
+              onPressed: enabled ? () => taps++ : null,
+              color: color,
+              surfaceBuilder: (context, fill, spot, label) {
+                light = spot;
+                return ColoredBox(key: surface, color: fill, child: label);
+              },
+            ),
+          ),
+        ),
+      );
+      await t.pumpWidget(example(true));
+      final face = find.byKey(surface);
+      expect(t.widget<ColoredBox>(face).color, color);
+      expect(t.getSize(face).width, 260);
+      expect(t.getSize(face).height, greaterThanOrEqualTo(48));
+      expect(t.getCenter(face), t.getCenter(find.text('Apply')));
+      final down = await t.startGesture(
+        t.getTopLeft(face) + const Offset(25, 25),
+      );
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 90));
+      expect(
+        t.getTopLeft(face).dx,
+        lessThan(t.getTopLeft(find.byType(NexioButton)).dx),
+      );
+      expect(
+        t.getCenter(face).dx,
+        closeTo(t.getCenter(find.text('Apply')).dx, .01),
+      );
+      expect(light!.position.dx, closeTo(25 / 260, .01));
+      expect(light!.progress, inInclusiveRange(.75, 1));
+      await down.up();
+      await t.pumpAndSettle();
+      expect(taps, 1);
+      expect(light, isNull);
+      final drag = await t.startGesture(t.getCenter(face));
+      await drag.moveBy(const Offset(90, 20));
+      await t.pumpAndSettle();
+      expect(light!.position.dx, closeTo(.5 + 90 / 260, .01));
+      expect(
+        t.getCenter(face).dx,
+        greaterThan(t.getCenter(find.byType(NexioButton)).dx + 2),
+      );
+      final radius = light!.radius;
+      await drag.cancel();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 120));
+      expect(light!.radius, greaterThan(radius));
+      await t.pumpAndSettle();
+      expect(t.getRect(face), t.getRect(find.byType(NexioButton)));
+      expect(light, isNull);
+      expect(taps, 1);
+      await t.pumpWidget(example(false));
+      await t.tap(face, warnIfMissed: false);
+      await t.pumpAndSettle();
+      expect(taps, 1);
+    },
+  );
+
+  testWidgets(
     'secondary actions can use body weight without changing dialog labels',
     (t) async {
       await t.pumpWidget(

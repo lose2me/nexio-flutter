@@ -4,6 +4,10 @@
 
 给同一组实时滤镜传入相同的 `backdropGroupKey`，可以让浮动按钮和引导弹窗一起采样按钮下方的背景。两个玻璃层需要相互折射时，请分别采样，保持默认的空值。
 
+整页平移时，用 `GlassMotion(motion: controller, child: page)` 包住页面。即使页面在 `RepaintBoundary` 里，实时玻璃也会跟随位置变化。静态背景和不透明组件无需监听。
+
+`GlassControl.action` 为悬浮文字按钮绘制与填充同色的阴影。`pressLight` 接收归一化位置、以短边为单位的光斑半径和按压进度，不透明模式也能显示按压反馈。
+
 ```yaml
 dependencies:
   soft_glass:

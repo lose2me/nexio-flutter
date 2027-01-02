@@ -5,6 +5,58 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:soft_glass/soft_glass.dart';
 
 void main() {
+  testWidgets('a solid action follows an external press without sampling', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      const MaterialApp(
+        home: SoftGlass(
+          control: GlassControl.action,
+          material: GlassMaterial.solid,
+          tint: Color(0xff197eea),
+          pressLight: (position: Offset(.25, .5), radius: 3.0, progress: 1.0),
+          child: SizedBox(width: 240, height: 48),
+        ),
+      ),
+    );
+    final surface = find.descendant(
+      of: find.byType(SoftGlass),
+      matching: find.byType(DecoratedBox),
+    );
+    final paint = t.widget<DecoratedBox>(surface).decoration as ShapeDecoration;
+    expect(paint.color, isNull);
+    final gradient = paint.gradient! as RadialGradient;
+    expect(gradient.center, const Alignment(-.5, 0));
+    expect(gradient.radius, 3);
+    expect(gradient.colors.first.g, greaterThan(gradient.colors.last.g));
+    expect(
+      t.widget<BackdropFilter>(find.byType(BackdropFilter)).enabled,
+      isFalse,
+    );
+  });
+
+  testWidgets('page transforms leave a solid control alone', (t) async {
+    final move = ValueNotifier(0.0);
+    addTearDown(move.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        home: GlassMotion(
+          motion: move,
+          child: const SoftGlass(
+            material: GlassMaterial.solid,
+            control: GlassControl.button,
+            child: SizedBox.square(dimension: 52),
+          ),
+        ),
+      ),
+    );
+    final before = t.widget<BackdropFilter>(find.byType(BackdropFilter));
+    move.value = 20;
+    await t.pump();
+    expect(t.widget<BackdropFilter>(find.byType(BackdropFilter)), same(before));
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('only explicitly linked surfaces share live backdrop input', (
     t,
   ) async {

@@ -52,6 +52,8 @@ return NexioCard(children: [NexioTile("上课时间", detail: "默认作息", on
 
 在设置页外包一层 `NexioPreferenceFocus(title: title, request: id, child: page)`，可滚动到指定标题的设置项并高亮两次。再次定位时递增 `id`。
 
+需要玻璃背景时，传入 `NexioButton.surfaceBuilder` 即可包裹已排版的内容。回调接收上下文、底色、当前按压光斑和内容。背景和文字会一起跟随手指，点击范围保持固定。
+
 普通正文按钮可传入 `fontWeight: FontWeight.normal`，弹窗的并排操作可用 `NexioButton("确定", flat: true, onPressed: save)`。
 
 仅覆盖课表应用使用的组件，不提供 Kotlin 库的全部 API。

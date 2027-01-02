@@ -68,34 +68,11 @@ class _MenuSlide {
   Widget transform(Widget panel) => AnimatedBuilder(
     animation: motion,
     child: panel,
-    builder: (_, child) {
-      final distance = Offset(x.value, y.value).distance;
-      if (distance == 0 && press.value == 0) {
-        return Transform(transform: Matrix4.identity(), child: child);
-      }
-      final side = bounds.shortestSide;
-      final scale = 1 + .04 * press.value;
-      final stretch = distance == 0 ? 0.0 : .008 / (side * distance);
-      final aspect = bounds.aspectRatio;
-      double damp(double offset) {
-        final e = math.exp(-.056 * offset / side);
-        return side * (1 - e) / (1 + e);
-      }
-
-      return Transform(
-        alignment: Alignment.center,
-        transform: Matrix4.identity()
-          ..translateByDouble(damp(x.value), damp(y.value), 0, 1)
-          ..scaleByDouble(
-            scale + stretch * x.value * x.value * math.min(.97, aspect),
-            scale +
-                stretch * y.value * y.value * math.min(.97, 1 / aspect) / .6,
-            1,
-            1,
-          ),
-        child: child,
-      );
-    },
+    builder: (_, child) => Transform(
+      alignment: Alignment.center,
+      transform: _glassDrag(bounds, Offset(x.value, y.value), press.value),
+      child: child,
+    ),
   );
 }
 

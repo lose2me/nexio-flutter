@@ -3,10 +3,11 @@ part of 'soft_glass.dart';
 /// Paint the 24 dp shadow outside the glass. Toolbar buttons have a centered
 /// 2 dp spread. The floating bar and its buttons sit 4 dp above their shadow.
 class _ControlShadow extends CustomPainter {
-  const _ControlShadow(this.shape, {required this.centered});
+  const _ControlShadow(this.shape, {required this.centered, this.action});
 
   final ShapeBorder shape;
   final bool centered;
+  final Color? action;
   static const _offset = 4.0;
   static const _extent = 34.0;
   static const _toolbar = [
@@ -54,8 +55,16 @@ class _ControlShadow extends CustomPainter {
         ..addRect(area)
         ..addPath(mask, Offset.zero),
     );
-    // Non-capsule controls still use their actual outline.
-    if (end < r || r <= _offset || (centered && end != r)) {
+    // The shadow is offset. Its cutout must stay at the original bounds.
+    if (action != null) {
+      canvas.drawPath(
+        mask.shift(offset),
+        BoxShadow(
+          color: action!.withValues(alpha: .4),
+          blurRadius: 10,
+        ).toPaint(),
+      );
+    } else if (end < r || r <= _offset || (centered && end != r)) {
       canvas.drawPath(
         shape.getOuterPath(bounds.inflate(spread)).shift(offset),
         paint
@@ -100,5 +109,7 @@ class _ControlShadow extends CustomPainter {
 
   @override
   bool shouldRepaint(_ControlShadow oldDelegate) =>
-      shape != oldDelegate.shape || centered != oldDelegate.centered;
+      shape != oldDelegate.shape ||
+      centered != oldDelegate.centered ||
+      action != oldDelegate.action;
 }

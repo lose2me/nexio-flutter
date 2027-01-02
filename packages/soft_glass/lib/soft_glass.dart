@@ -45,6 +45,9 @@ enum GlassMaterial {
 /// Live controls use a broader bevel on the bar than on an icon button.
 enum GlassControl {
   button(60),
+
+  /// Wide action with a short shadow in the control's tint.
+  action(60),
   bar(75),
 
   /// A toolbar button casts its shadow evenly around the lens.
@@ -64,6 +67,16 @@ enum GlassControl {
         : const Color(0xFF181818);
     return base.withValues(alpha: .45);
   }
+}
+
+/// Keeps live lenses aligned during a parent transform, even when a repaint
+/// boundary retains the page. Only surfaces using a view-space shader listen.
+class GlassMotion extends InheritedNotifier<Listenable> {
+  const GlassMotion({
+    super.key,
+    required Listenable motion,
+    required super.child,
+  }) : super(notifier: motion);
 }
 
 /// Samples the actual layer behind the child. Shaders are shared by program,
@@ -86,6 +99,7 @@ class SoftGlass extends StatefulWidget {
     this.shadow = true,
     this.material = GlassMaterial.soft,
     this.trackPointer = true,
+    this.pressLight,
     this.roundBottom = true,
   }) : blur = blur ?? (control == null ? 12 : 6),
        assert(control == null || (!card && !useSharedBackdrop)),
@@ -134,6 +148,10 @@ class SoftGlass extends StatefulWidget {
   /// The default keeps real-time sampling of all layers below this widget.
   final bool useSharedBackdrop;
   final bool shadow, trackPointer, roundBottom;
+
+  /// External press animation for a live control. Position is a fraction of
+  /// the bounds, the radius is relative to its shorter side and progress is 0–1.
+  final ({Offset position, double radius, double progress})? pressLight;
   final GlassMaterial material;
   static ui.FragmentProgram? _ready;
   static Future<ui.FragmentProgram?>? _program;
@@ -255,7 +273,11 @@ class _GlassState extends State<SoftGlass> {
         widget.tint ??
         control?._tint(dark, solid) ??
         (dark ? const Color(0xB529292C) : const Color(0xA8FFFFFF));
-    final focus = mode.refracts && widget.trackPointer ? pointer : null;
+    final light = widget.pressLight;
+    final focus =
+        light?.position ??
+        (mode.refracts && widget.trackPointer ? pointer : null);
+    final intensity = (light?.progress ?? 0.0) * (dark ? 1.0 : .8);
     final borderRadius = widget.roundBottom
         ? BorderRadius.circular(widget.radius)
         : BorderRadius.vertical(top: Radius.circular(widget.radius));
@@ -268,6 +290,9 @@ class _GlassState extends State<SoftGlass> {
     final texture = sampling && shared?.blur == blur ? shared?.texture : null;
     final lens = _selectLens(texture, sampling);
     final dpr = texture == null ? MediaQuery.devicePixelRatioOf(context) : 1.0;
+    if (texture == null && lens != null) {
+      context.dependOnInheritedWidgetOfExactType<GlassMotion>();
+    }
     final shaded = control != null && lens != null;
     final baseColor = shaded
         ? Colors.transparent
@@ -302,7 +327,7 @@ class _GlassState extends State<SoftGlass> {
         ..setFloat(4, pyramid?.blend ?? blur * .16 * dpr)
         ..setFloat(5, focus?.dx ?? .5)
         ..setFloat(6, focus?.dy ?? .5)
-        ..setFloat(7, focus == null ? 0 : 1)
+        ..setFloat(7, light == null && focus != null ? 1 : 0)
         ..setFloat(8, widget.edgeThickness.clamp(.25, 3.0))
         ..setFloat(9, rim ? (widget.card ? .18 : 1) : 0)
         ..setFloat(10, liquid ? band * dpr : 0);
@@ -316,9 +341,32 @@ class _GlassState extends State<SoftGlass> {
           ..setFloat(21, tint.r)
           ..setFloat(22, tint.g)
           ..setFloat(23, tint.b)
-          ..setFloat(24, tint.a);
+          ..setFloat(24, tint.a)
+          ..setFloat(27, light?.radius ?? 0)
+          ..setFloat(28, intensity);
       }
     }
+    // A live action applies the spot in the shader. Use a radial gradient
+    // for solid actions and renderers without image-filter shaders.
+    final glow = light != null && shaded ? null : focus;
+    final gradient = glow == null
+        ? null
+        : light == null
+        ? RadialGradient(
+            center: Alignment(glow.dx * 2 - 1, glow.dy * 2 - 1),
+            radius: 1.3,
+            colors: [
+              Color.alphaBlend(const Color(0x35FFFFFF), baseColor),
+              baseColor,
+            ],
+          )
+        : _pressGradient(
+            baseColor,
+            glow,
+            light.radius,
+            intensity,
+            light.progress,
+          );
     final glass = ClipRSuperellipse(
       borderRadius: borderRadius,
       child: BackdropFilter(
@@ -334,19 +382,8 @@ class _GlassState extends State<SoftGlass> {
           child: DecoratedBox(
             decoration: ShapeDecoration(
               shape: shape,
-              // ShapeDecoration accepts a color or a gradient. Blend the
-              // highlight into the actual tint, including its alpha.
-              color: focus == null ? baseColor : null,
-              gradient: focus == null
-                  ? null
-                  : RadialGradient(
-                      center: Alignment(focus.dx * 2 - 1, focus.dy * 2 - 1),
-                      radius: 1.3,
-                      colors: [
-                        Color.alphaBlend(const Color(0x35FFFFFF), baseColor),
-                        baseColor,
-                      ],
-                    ),
+              color: gradient == null ? baseColor : null,
+              gradient: gradient,
             ),
             child: CustomPaint(
               // Both the control and shared card shaders paint their own rim.
@@ -375,6 +412,7 @@ class _GlassState extends State<SoftGlass> {
               painter: widget.shadow
                   ? _ControlShadow(
                       shape,
+                      action: control == GlassControl.action ? tint : null,
                       centered:
                           control == GlassControl.toolbar ||
                           control == GlassControl.menu,
@@ -400,6 +438,37 @@ class _GlassState extends State<SoftGlass> {
             ),
     );
   }
+}
+
+// Sample the same white overlay as the live lens. The solid button darkens
+// by 3% under the light, matching the non-glass text-button surface.
+RadialGradient _pressGradient(
+  Color color,
+  Offset point,
+  double radius,
+  double intensity,
+  double progress,
+) {
+  final base = Color.alphaBlend(
+    Colors.black.withValues(alpha: .03 * progress),
+    color,
+  );
+  final lit = base.withValues(
+    red: math.min(1, 2 * base.r),
+    green: math.min(1, 2 * base.g),
+    blue: math.min(1, 2 * base.b),
+  );
+  Color stop(double distance) {
+    final d = math.min(1.0, math.sqrt(distance * distance + .16));
+    final alpha = .6 * (1 + .4 / d) * (1 - d * d * (3 - 2 * d)) * intensity;
+    return Color.lerp(base, lit, alpha)!;
+  }
+
+  return RadialGradient(
+    center: Alignment(point.dx * 2 - 1, point.dy * 2 - 1),
+    radius: radius,
+    colors: [for (var i = 0; i <= 10; i++) stop(i / 10)],
+  );
 }
 
 /// Live controls can occupy a small part of the texture supplied to a

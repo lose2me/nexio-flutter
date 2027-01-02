@@ -27,6 +27,7 @@ part 'flip_transition.dart';
 part 'capsule_strip.dart';
 part 'morph_menu.dart';
 part 'menu_slide.dart';
+part 'button_surface.dart';
 part 'shortcut_bar.dart';
 part 'morph_transition.dart';
 part 'morph_backdrop.dart';
@@ -391,6 +392,7 @@ class NexioButton extends StatelessWidget {
     this.color,
     this.foregroundColor,
     this.icon,
+    this.surfaceBuilder,
   });
   final String text;
   final VoidCallback? onPressed;
@@ -403,6 +405,11 @@ class NexioButton extends StatelessWidget {
   final FontWeight? fontWeight;
   final Color? color, foregroundColor;
   final IconData? icon;
+
+  /// Adds a floating surface that moves together with its contents. The
+  /// tap target stays fixed while the surface follows the finger.
+  final NexioButtonSurface? surfaceBuilder;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -420,65 +427,77 @@ class NexioButton extends StatelessWidget {
             : bg.computeLuminance() > .18
             ? Colors.black
             : Colors.white);
+    final surface = surfaceBuilder;
+    final disabledAlpha = surface == null ? .38 : .4;
+    final label = Container(
+      constraints: BoxConstraints(minHeight: surface == null ? 50 : 48),
+      padding: surface == null
+          ? const EdgeInsets.symmetric(horizontal: 15, vertical: 9)
+          : const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+      child: Align(
+        heightFactor: 1,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, color: fg, size: 20),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: Text(
+                text,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight:
+                      fontWeight ?? (flat ? FontWeight.w500 : FontWeight.w600),
+                  color: fg.withValues(
+                    alpha: onPressed == null ? disabledAlpha : 1,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
     return Semantics(
       enabled: onPressed != null,
       child: NexioPress(
         onTap: onPressed,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 50),
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
-          decoration: flat
-              ? ShapeDecoration(
-                  color: bg.withValues(
-                    alpha: primary ? (onPressed == null ? .38 : .84) : bg.a,
-                  ),
-                  shape: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                )
-              : BoxDecoration(
-                  color: bg.withValues(alpha: primary ? .77 : bg.a),
-                  borderRadius: BorderRadius.circular(40),
-                  boxShadow: primary
-                      ? [
-                          BoxShadow(
-                            color: bg.withValues(alpha: .25),
-                            offset: const Offset(0, 4),
-                            blurRadius: 15,
-                          ),
-                        ]
-                      : null,
-                ),
-          child: Align(
-            heightFactor: 1,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, color: fg, size: 20),
-                  const SizedBox(width: 6),
-                ],
-                Flexible(
-                  child: Text(
-                    text,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight:
-                          fontWeight ??
-                          (flat ? FontWeight.w500 : FontWeight.w600),
-                      color: fg.withValues(alpha: onPressed == null ? .38 : 1),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+        scale: surface == null ? .97 : 1,
+        child: surface == null
+            ? DecoratedBox(decoration: _decoration(bg), child: label)
+            : onPressed == null
+            ? surface(context, bg, null, label)
+            : _ButtonSurface(surface, bg, label),
       ),
     );
   }
+
+  Decoration _decoration(Color bg) => flat
+      ? ShapeDecoration(
+          color: bg.withValues(
+            alpha: primary ? (onPressed == null ? .38 : .84) : bg.a,
+          ),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        )
+      : BoxDecoration(
+          color: bg.withValues(alpha: primary ? .77 : bg.a),
+          borderRadius: BorderRadius.circular(40),
+          boxShadow: primary
+              ? [
+                  BoxShadow(
+                    color: bg.withValues(alpha: .25),
+                    offset: const Offset(0, 4),
+                    blurRadius: 15,
+                  ),
+                ]
+              : null,
+        );
 }
 
 class NexioSearch extends StatelessWidget {

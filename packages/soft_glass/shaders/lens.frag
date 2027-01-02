@@ -15,6 +15,7 @@ uniform vec4 viewport;
 uniform vec2 control;
 uniform vec4 fill;
 uniform vec2 screenSize;
+uniform vec2 spot;
 out vec4 fragColor;
 
 // Some renderers clip the input to the lens while others pass the entire
@@ -49,6 +50,18 @@ float broadLuma(vec2 p, vec2 size, float shade) {
 
 #include "material.glsl"
 
+// SoftGlass' white spotlight, specialized for a single text button.
+// A white overlay adds the distance to the nearer end of the color range.
+vec4 pressLight(vec4 color, vec2 p, vec2 size) {
+    vec2 delta = (p - pointer * size) / (spot.x * min(size.x, size.y));
+    float d = length(vec3(delta, .4));
+    float a = spot.y * .6 * (1. + .4 / d) * (1. - smoothstep(0., 1., d));
+    float noise = fract(sin(dot(p, vec2(127.1, 311.7) * .0009259)) * 43758.5453) - .5;
+    float grain = noise < 0. ? a * (1. - a) : sqrt(a) - a;
+    vec3 gain = min(color.rgb, vec3(color.a) - color.rgb);
+    return vec4(color.rgb + gain * (a + .32 * abs(noise) * grain), color.a);
+}
+
 void main() {
     vec2 point = FlutterFragCoord().xy;
     vec2 p = point - origin();
@@ -57,6 +70,7 @@ void main() {
     } else if (control.x > 0.0) {
         fragColor = drawMaterial(p, lensSize(), 1.0, control.x * edgeThickness,
                                  control.y, fill, true);
+        if (spot.x > 0.) fragColor = pressLight(fragColor, p, lensSize());
     } else {
         fragColor = drawLens(p, lensSize());
     }
