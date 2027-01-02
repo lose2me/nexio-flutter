@@ -19,6 +19,36 @@ void main() {
     },
   );
 
+  test(
+    'page flight shares timing, interrupts continuously and settles exactly',
+    () {
+      final enter = NexioPageSlide.flight(0, open: true)!;
+      expect(enter.isDone(.599), isFalse);
+      expect(enter.isDone(.6), isTrue);
+      expect(enter.x(.6), 1);
+      expect(enter.dx(.3), greaterThan(0));
+      expect(
+        enter.x(.15),
+        closeTo(NexioPageSlide.enterCurve.transform(.25), 1e-8),
+      );
+      final back = NexioPageSlide.flight(1, open: false)!;
+      expect(back.isDone(.319), isFalse);
+      expect(back.isDone(.32), isTrue);
+      expect(back.x(.32), 0);
+      expect(back.dx(.16), lessThan(0));
+      for (final value in [.00001, .05, .48, .92, .9999]) {
+        final reverse = NexioPageSlide.flight(value, open: false)!;
+        final restore = NexioPageSlide.flight(value, open: true)!;
+        expect(reverse.x(0), value);
+        expect(restore.x(0), value);
+        expect(reverse.isDone(.099), isFalse);
+        expect(restore.isDone(.199), isFalse);
+        expect(reverse.x(.05), inInclusiveRange(0, value));
+        expect(restore.x(.05), inInclusiveRange(value, 1));
+      }
+    },
+  );
+
   testWidgets('interrupt, reverse and resume from the original curve', (
     t,
   ) async {
@@ -92,6 +122,14 @@ void main() {
       await t.pump();
       expect(x(back), closeTo(sign * -38.4, .001));
       expect(x(front), sign * 160);
+      ClipRSuperellipse frontClip() => t.widget<ClipRSuperellipse>(
+        find.ancestor(
+          of: find.byKey(front),
+          matching: find.byType(ClipRSuperellipse),
+        ),
+      );
+      expect(frontClip().clipBehavior, Clip.antiAlias);
+      expect(frontClip().borderRadius, BorderRadius.circular(20));
       expect(
         t.widget<ColoredBox>(find.byType(ColoredBox)).color.a,
         closeTo(.21, .001),
@@ -99,6 +137,7 @@ void main() {
       controller.value = 1;
       await t.pump();
       expect(x(front), 0);
+      expect(frontClip().clipBehavior, Clip.none);
       expect(find.byKey(back), findsNothing);
       controller.value = 0;
       await t.pump();

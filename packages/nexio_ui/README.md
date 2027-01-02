@@ -105,6 +105,8 @@ NexioMorphMenu(
 
 将同一条 0 到 1 的动画传给上层的 `NexioPageSlide` 和下层的 `NexioPageSlide.behind`，即可同步滑动、压暗和视差。手势拖动时直接更新 `AnimationController.value`，松手后用 `NexioPageSlide.settle(controller, open: true)` 沿原曲线继续。传入 `open: false` 可平滑返回。
 
+全屏页面可在 `TransitionRoute.createSimulation` 中返回 `NexioPageSlide.flight(animation!.value, open: forward)`，把同一个进度传给前后两层。入场 600 ms，退出 320 ms，中途返回会从当前画面接着走。上层的 `corners` 可传入屏幕四角半径，默认 20，静止时关闭裁剪。
+
 用 `NexioMorphBackdrop` 的 `behind` 包住背景页，用 `source` 包住展开按钮。路由开始后调用 `follow`，将 `capture()` 得到的按钮图像和底色传给 `NexioMorphTransition` 的 `sourceImage` 和 `capsule`。路由销毁时释放图像，页面销毁时释放背景控制器。
 
 从卡片展开透明路由时，在推入路由后创建 `final motion = NexioCardMotion(route)`，并调用 `NexioMorphBackdrop.maybeOf(context)?.followCard(motion)`。原卡片和浮层分别用 `motion.sourceOpacity` 和 `motion.overlayOpacity` 控制淡入淡出。收回卡片时，背景会自动释放快照。若要在卡片归位后立即结束路由，将返回时长设为 `NexioCardMotion.returnDuration(transitionDuration)`，并把 `motion.flight` 传给形变组件，保持原有弹簧速度。

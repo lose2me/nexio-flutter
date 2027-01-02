@@ -7,6 +7,7 @@ class NexioPageSlide extends AnimatedWidget {
     super.key,
     required Animation<double> progress,
     required this.child,
+    this.corners = defaultCorners,
   }) : behind = false,
        super(listenable: progress);
 
@@ -14,9 +15,11 @@ class NexioPageSlide extends AnimatedWidget {
     super.key,
     required Animation<double> progress,
     required this.child,
-  }) : behind = true,
+  }) : corners = BorderRadius.zero,
+       behind = true,
        super(listenable: progress);
 
+  static const defaultCorners = BorderRadius.all(Radius.circular(20));
   static const enterDuration = Duration(milliseconds: 600);
   static const exitDuration = Duration(milliseconds: 320);
   static const Curve enterCurve = _PageEnterCurve();
@@ -29,12 +32,27 @@ class NexioPageSlide extends AnimatedWidget {
     required bool open,
     bool reduced = false,
   }) {
-    final from = open ? progress.value : 1 - progress.value;
-    Curve curve = open ? enterCurve : exitCurve;
-    var duration = open ? enterDuration : exitDuration;
-    if (reduced || from == 1) {
-      duration = Duration.zero;
-    } else if (from > 0) {
+    final motion = reduced ? null : flight(progress.value, open: open);
+    if (motion == null) {
+      return open
+          ? progress.animateTo(1, duration: Duration.zero)
+          : progress.animateBack(0, duration: Duration.zero);
+    }
+    return open
+        ? progress.animateWith(motion)
+        : progress.animateBackWith(motion);
+  }
+
+  /// The same flight drives a Navigator route and a retained detail panel.
+  /// Use with TransitionRoute.createSimulation so the outgoing page follows
+  /// the incoming page's actual progress, including a mid-flight reversal.
+  static Simulation? flight(double value, {required bool open}) {
+    final from = open ? value : 1 - value;
+    if (from == 1) return null;
+    final curve = open ? enterCurve : exitCurve;
+    final duration = open ? enterDuration : exitDuration;
+    var start = 0.0;
+    if (from > 0) {
       var low = 0.0, high = 1.0;
       for (var i = 0; i < 18; i++) {
         final mid = (low + high) / 2;
@@ -44,16 +62,19 @@ class NexioPageSlide extends AnimatedWidget {
           high = mid;
         }
       }
-      final start = (low + high) / 2;
-      final ms = (duration.inMilliseconds * (1 - start)).floor();
-      duration = Duration(milliseconds: math.max(open ? 200 : 100, ms));
-      curve = _SlideTail(curve, start, from);
+      start = (low + high) / 2;
     }
-    return open
-        ? progress.animateTo(1, curve: curve, duration: duration)
-        : progress.animateBack(0, curve: curve, duration: duration);
+    final ms = (duration.inMilliseconds * (1 - start)).floor();
+    return _PageFlight(
+      curve,
+      open,
+      value,
+      start,
+      math.max(open ? 200 : 100, ms) / 1000,
+    );
   }
 
+  final BorderRadius corners;
   final bool behind;
   final Widget child;
 
@@ -63,7 +84,13 @@ class NexioPageSlide extends AnimatedWidget {
     final sign = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
     final slide = FractionalTranslation(
       translation: Offset(sign * (behind ? -.24 * p : 1 - p), 0),
-      child: child,
+      child: behind
+          ? child
+          : ClipRSuperellipse(
+              borderRadius: corners,
+              clipBehavior: p > 0 && p < 1 ? Clip.antiAlias : Clip.none,
+              child: child,
+            ),
     );
     if (!behind) return slide;
     return Offstage(
@@ -82,16 +109,30 @@ class NexioPageSlide extends AnimatedWidget {
   }
 }
 
-class _SlideTail extends Curve {
-  const _SlideTail(this.curve, this.start, this.from);
+class _PageFlight extends Simulation {
+  _PageFlight(this.curve, this.open, this.initial, this.start, this.seconds);
+
   final Curve curve;
-  final double start, from;
+  final bool open;
+  final double initial, start, seconds;
 
   @override
-  double transformInternal(double t) {
-    final global = curve.transform(start + t * (1 - start));
-    return ((global - from) / (1 - from)).clamp(0.0, 1.0);
+  double x(double time) {
+    if (time <= 0) return initial;
+    if (time >= seconds) return open ? 1 : 0;
+    final p = curve.transform(start + (1 - start) * time / seconds);
+    return open ? math.max(initial, p) : math.min(initial, 1 - p);
   }
+
+  @override
+  double dx(double time) {
+    if (isDone(time)) return 0;
+    final h = tolerance.time;
+    return (x(time + h) - x(time - h)) / (2 * h);
+  }
+
+  @override
+  bool isDone(double time) => time >= seconds;
 }
 
 /// From NexioUI's OobeQuartOutSoftStartEasing. Match both slope and
